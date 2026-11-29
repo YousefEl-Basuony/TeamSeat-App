@@ -1,7 +1,17 @@
 package com.stackmates.teamseat.Screens.workspace_alaa
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.media.MediaPlayer
+import android.media.MediaRecorder
+import android.os.Build
+import android.util.Base64
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,8 +35,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -39,7 +54,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +67,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,6 +84,7 @@ import com.stackmates.teamseat.ui.components.StaggeredAnimatedItem
 import com.stackmates.teamseat.ui.components.TeamSeatBodyMuted
 import com.stackmates.teamseat.ui.components.TeamSeatCardBorderTeal
 import com.stackmates.teamseat.ui.components.TeamSeatCardTopTeal
+import com.stackmates.teamseat.ui.components.TeamSeatDangerRed
 import com.stackmates.teamseat.ui.components.TeamSeatDividerColor
 import com.stackmates.teamseat.ui.components.TeamSeatPrimaryTeal
 import com.stackmates.teamseat.ui.components.TeamSeatScreenContainer
@@ -73,6 +93,9 @@ import com.stackmates.teamseat.ui.components.TeamSeatSurfaceColor
 import com.stackmates.teamseat.ui.components.TeamSeatTitleDark
 import com.stackmates.teamseat.ui.components.UserAvatarContent
 import com.stackmates.teamseat.ui.components.bounceClick
+import androidx.core.content.ContextCompat
+import java.io.File
+import kotlinx.coroutines.delay
 
 data class ChatMessage(
     val id: String,
@@ -82,7 +105,9 @@ data class ChatMessage(
     val isMe: Boolean,
     val senderAvatarEmoji: String = "👩‍💻",
     val senderPhotoBase64: String = "",
-    val isReadByOthers: Boolean = false
+    val isReadByOthers: Boolean = false,
+    val audioBase64: String = "",
+    val audioDurationSec: Int = 0
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,9 +117,131 @@ fun TeamGroupChatScreen(
     liveMessages: List<TeamChatMessage>? = null,
     currentUserId: String = "",
     onSendMessageClick: (messageText: String) -> Unit = {},
+    onSendVoiceClick: (audioBase64: String, durationSec: Int) -> Unit = { _, _ -> },
     onBackClick: () -> Unit = {}
 ) {
+    val context = LocalContext.current
     var messageInput by remember { mutableStateOf("") }
+    var isRecording by remember { mutableStateOf(false) }
+    var recordingSec by remember { mutableIntStateOf(0) }
+    var activeRecorder by remember { mutableStateOf<MediaRecorder?>(null) }
+    var activeAudioFile by remember { mutableStateOf<File?>(null) }
+
+    var playingMessageId by remember { mutableStateOf<String?>(null) }
+    var activePlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { activeRecorder?.release() }
+            runCatching { activePlayer?.release() }
+        }
+    }
+
+    LaunchedEffect(isRecording) {
+        if (isRecording) {
+            recordingSec = 0
+            while (isRecording) {
+                delay(1000L)
+                recordingSec++
+                if (recordingSec >= 45) {
+                    // Auto-stop at 45s to keep Firestore payload compact
+                    break
+                }
+            }
+        }
+    }
+
+    fun startRecording() {
+        runCatching {
+            val outFile = File(context.cacheDir, "voice_${System.currentTimeMillis()}.m4a")
+            val recorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                MediaRecorder(context)
+            } else {
+                @Suppress("DEPRECATION")
+                MediaRecorder()
+            }
+            recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
+            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            recorder.setAudioEncodingBitRate(24000)
+            recorder.setAudioSamplingRate(16000)
+            recorder.setOutputFile(outFile.absolutePath)
+            recorder.prepare()
+            recorder.start()
+            activeRecorder = recorder
+            activeAudioFile = outFile
+            isRecording = true
+        }.onFailure {
+            Toast.makeText(context, "تعذر بدء التسجيل الصوتي", Toast.LENGTH_SHORT).show()
+            isRecording = false
+        }
+    }
+
+    fun stopAndSendRecording(send: Boolean) {
+        val duration = recordingSec.coerceAtLeast(1)
+        isRecording = false
+        runCatching {
+            activeRecorder?.stop()
+            activeRecorder?.release()
+        }
+        activeRecorder = null
+        val file = activeAudioFile
+        activeAudioFile = null
+        if (send && file != null && file.exists()) {
+            runCatching {
+                val bytes = file.readBytes()
+                val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                if (encoded.isNotBlank()) {
+                    onSendVoiceClick(encoded, duration)
+                }
+            }
+        }
+        runCatching { file?.delete() }
+    }
+
+    fun togglePlayVoice(msg: ChatMessage) {
+        if (playingMessageId == msg.id) {
+            runCatching {
+                activePlayer?.stop()
+                activePlayer?.release()
+            }
+            activePlayer = null
+            playingMessageId = null
+            return
+        }
+        runCatching {
+            activePlayer?.stop()
+            activePlayer?.release()
+            val bytes = Base64.decode(msg.audioBase64, Base64.DEFAULT)
+            val tempFile = File(context.cacheDir, "play_${msg.id}.m4a")
+            tempFile.writeBytes(bytes)
+            val player = MediaPlayer().apply {
+                setDataSource(tempFile.absolutePath)
+                prepare()
+                setOnCompletionListener {
+                    playingMessageId = null
+                    runCatching { release() }
+                    activePlayer = null
+                }
+                start()
+            }
+            activePlayer = player
+            playingMessageId = msg.id
+        }.onFailure {
+            playingMessageId = null
+            Toast.makeText(context, "تعذر تشغيل الرسالة الصوتية", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            startRecording()
+        } else {
+            Toast.makeText(context, "من فضلك اسمح بإذن المايكروفون لتسجيل الصوت", Toast.LENGTH_SHORT).show()
+        }
+    }
     val localMessages = remember {
         mutableStateListOf(
             ChatMessage("1", "آلاء", "السلام عليكم يا شباب، رفعت شاشات الـ Workspace على البرانش.", "10:15 ص", isMe = true),
@@ -113,7 +260,9 @@ fun TeamGroupChatScreen(
                 isMe = currentUserId.isNotBlank() && msg.senderId == currentUserId,
                 senderAvatarEmoji = msg.senderAvatarEmoji,
                 senderPhotoBase64 = msg.senderPhotoBase64,
-                isReadByOthers = msg.readBy.any { it.isNotBlank() && it != currentUserId }
+                isReadByOthers = msg.readBy.any { it.isNotBlank() && it != currentUserId },
+                audioBase64 = msg.audioBase64,
+                audioDurationSec = msg.audioDurationSec
             )
         } ?: localMessages
     }
@@ -170,7 +319,7 @@ fun TeamGroupChatScreen(
             },
             bottomBar = {
                 Surface(
-                    color = Color.White,
+                    color = TeamSeatSurfaceColor,
                     shadowElevation = 8.dp
                 ) {
                     Column {
@@ -188,59 +337,124 @@ fun TeamGroupChatScreen(
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            OutlinedTextField(
-                                value = messageInput,
-                                onValueChange = { messageInput = it },
-                                textStyle = LocalTextStyle.current.copy(
-                                    fontFamily = TajawalFontFamily,
-                                    fontSize = 14.sp
-                                ),
-                                placeholder = {
-                                    Text(
-                                        text = "اكتب رسالتك للفريق...",
-                                        fontFamily = TajawalFontFamily,
-                                        color = TeamSeatBodyMuted
+                            if (isRecording) {
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .clip(RoundedCornerShape(24.dp))
+                                        .background(Color(0xFFFFEBEE))
+                                        .padding(horizontal = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Mic,
+                                            contentDescription = null,
+                                            tint = TeamSeatDangerRed,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        val mins = recordingSec / 60
+                                        val secs = (recordingSec % 60).toString().padStart(2, '0')
+                                        Text(
+                                            text = "جاري التسجيل... $mins:$secs",
+                                            fontFamily = TajawalFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            color = TeamSeatDangerRed,
+                                            fontSize = 13.sp
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "إلغاء التسجيل",
+                                        tint = TeamSeatDangerRed,
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .clickable { stopAndSendRecording(send = false) }
                                     )
-                                },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(24.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = Color(0xFFF6FAFA),
-                                    unfocusedContainerColor = Color(0xFFF6FAFA),
-                                    focusedBorderColor = TeamSeatPrimaryTeal,
-                                    unfocusedBorderColor = TeamSeatCardBorderTeal
-                                ),
-                                maxLines = 3
-                            )
+                                }
+                            } else {
+                                OutlinedTextField(
+                                    value = messageInput,
+                                    onValueChange = { messageInput = it },
+                                    textStyle = LocalTextStyle.current.copy(
+                                        fontFamily = TajawalFontFamily,
+                                        fontSize = 14.sp,
+                                        color = TeamSeatTitleDark
+                                    ),
+                                    placeholder = {
+                                        Text(
+                                            text = "اكتب رسالتك للفريق...",
+                                            fontFamily = TajawalFontFamily,
+                                            color = TeamSeatBodyMuted
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(24.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedContainerColor = TeamSeatSoftTealPill.copy(alpha = 0.35f),
+                                        unfocusedContainerColor = TeamSeatSoftTealPill.copy(alpha = 0.25f),
+                                        focusedBorderColor = TeamSeatPrimaryTeal,
+                                        unfocusedBorderColor = TeamSeatCardBorderTeal
+                                    ),
+                                    maxLines = 3
+                                )
+                            }
                             Spacer(modifier = Modifier.width(8.dp))
                             Box(
                                 modifier = Modifier
                                     .size(48.dp)
                                     .clip(CircleShape)
-                                    .background(TeamSeatPrimaryTeal)
+                                    .background(if (isRecording) TeamSeatDangerRed else TeamSeatPrimaryTeal)
                                     .bounceClick {
-                                        val trimmed = messageInput.trim()
-                                        if (trimmed.isNotEmpty()) {
-                                            if (liveMessages == null) {
-                                                localMessages.add(
-                                                    ChatMessage(
-                                                        id = (localMessages.size + 1).toString(),
-                                                        senderName = "أنا",
-                                                        text = trimmed,
-                                                        timestamp = "الآن",
-                                                        isMe = true
+                                        when {
+                                            isRecording -> stopAndSendRecording(send = true)
+                                            messageInput.isNotBlank() -> {
+                                                val trimmed = messageInput.trim()
+                                                if (liveMessages == null) {
+                                                    localMessages.add(
+                                                        ChatMessage(
+                                                            id = (localMessages.size + 1).toString(),
+                                                            senderName = "أنا",
+                                                            text = trimmed,
+                                                            timestamp = "الآن",
+                                                            isMe = true
+                                                        )
                                                     )
-                                                )
+                                                }
+                                                onSendMessageClick(trimmed)
+                                                messageInput = ""
                                             }
-                                            onSendMessageClick(trimmed)
-                                            messageInput = ""
+                                            else -> {
+                                                val hasPermission = ContextCompat.checkSelfPermission(
+                                                    context,
+                                                    Manifest.permission.RECORD_AUDIO
+                                                ) == PackageManager.PERMISSION_GRANTED
+                                                if (hasPermission) {
+                                                    startRecording()
+                                                } else {
+                                                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                                }
+                                            }
                                         }
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.Send,
-                                    contentDescription = "إرسال",
+                                    imageVector = when {
+                                        isRecording -> Icons.Rounded.Stop
+                                        messageInput.isNotBlank() -> Icons.AutoMirrored.Rounded.Send
+                                        else -> Icons.Rounded.Mic
+                                    },
+                                    contentDescription = when {
+                                        isRecording -> "إيقاف وإرسال"
+                                        messageInput.isNotBlank() -> "إرسال"
+                                        else -> "تسجيل رسالة صوتية"
+                                    },
                                     tint = Color.White,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -260,7 +474,11 @@ fun TeamGroupChatScreen(
             ) {
                 itemsIndexed(displayMessages, key = { _, msg -> msg.id }) { index, msg ->
                     StaggeredAnimatedItem(index = index) {
-                        ChatBubble(message = msg)
+                        ChatBubble(
+                            message = msg,
+                            isPlaying = playingMessageId == msg.id,
+                            onToggleVoice = { togglePlayVoice(msg) }
+                        )
                     }
                 }
             }
@@ -269,7 +487,11 @@ fun TeamGroupChatScreen(
 }
 
 @Composable
-private fun ChatBubble(message: ChatMessage) {
+private fun ChatBubble(
+    message: ChatMessage,
+    isPlaying: Boolean = false,
+    onToggleVoice: () -> Unit = {}
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (message.isMe) Arrangement.Start else Arrangement.End,
@@ -310,13 +532,45 @@ private fun ChatBubble(message: ChatMessage) {
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
                 Column {
-                    Text(
-                        text = message.text,
-                        fontFamily = TajawalFontFamily,
-                        color = if (message.isMe) Color.White else TeamSeatTitleDark,
-                        fontSize = 14.sp,
-                        lineHeight = 21.sp
-                    )
+                    if (message.audioBase64.isNotBlank()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.clickable(onClick = onToggleVoice)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(if (message.isMe) Color.White.copy(alpha = 0.2f) else TeamSeatSoftTealPill),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    contentDescription = if (isPlaying) "إيقاف" else "تشغيل",
+                                    tint = if (message.isMe) Color.White else TeamSeatPrimaryTeal,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            val mins = message.audioDurationSec / 60
+                            val secs = (message.audioDurationSec % 60).toString().padStart(2, '0')
+                            Text(
+                                text = if (isPlaying) "جاري التشغيل... $mins:$secs" else "رسالة صوتية • $mins:$secs",
+                                fontFamily = TajawalFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (message.isMe) Color.White else TeamSeatTitleDark,
+                                fontSize = 13.sp
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = message.text,
+                            fontFamily = TajawalFontFamily,
+                            color = if (message.isMe) Color.White else TeamSeatTitleDark,
+                            fontSize = 14.sp,
+                            lineHeight = 21.sp
+                        )
+                    }
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(
                         modifier = Modifier.align(Alignment.End),

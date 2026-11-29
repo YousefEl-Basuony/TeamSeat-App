@@ -3,6 +3,7 @@ package com.stackmates.teamseat.navigation
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -12,7 +13,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -121,9 +124,18 @@ fun AppNavGraph(
         if (teams.isEmpty()) "" else selectedTeam.teamId
     ).collectAsState(initial = emptyList())
 
-    val myTeam = remember(teams, currentUser) {
-        teams.firstOrNull { !currentUser?.currentTeamId.isNullOrBlank() && it.teamId == currentUser?.currentTeamId }
-            ?: teams.firstOrNull { it.leaderId == currentUser?.uid }
+    val myBookedSeats by teamRepository.observeBookedSeatsForUser(currentUser?.uid.orEmpty())
+        .collectAsState(initial = emptyList())
+    var selectedMyTeamId by remember { mutableStateOf("") }
+    val myTeams = remember(teams, myBookedSeats, currentUser) {
+        teams.filter { t ->
+            t.leaderId == currentUser?.uid ||
+                (!currentUser?.currentTeamId.isNullOrBlank() && t.teamId == currentUser?.currentTeamId) ||
+                myBookedSeats.any { it.teamId == t.teamId }
+        }.distinctBy { it.teamId }
+    }
+    val myTeam = remember(myTeams, selectedMyTeamId) {
+        myTeams.firstOrNull { it.teamId == selectedMyTeamId } ?: myTeams.firstOrNull()
     }
     val myTeamSeats by teamRepository.observeTeamSeats(myTeam?.teamId.orEmpty())
         .collectAsState(initial = emptyList())
@@ -434,10 +446,15 @@ fun AppNavGraph(
         // 🔍 3. شاشات خالد (Explore, Search, Course Hub & Team Overview)
         // =====================================================================
         composable(ScreenRoutes.HOME) {
+            var showHomeChatPicker by remember { mutableStateOf(false) }
+
             MainAppShell(
                 currentUser = currentUser ?: MockDataProvider.saraStudent,
                 teams = teams,
                 seats = seats,
+                myTeams = myTeams,
+                selectedMyTeamId = selectedMyTeamId,
+                onSelectMyTeam = { teamId -> selectedMyTeamId = teamId },
                 myTeamSeats = myTeamSeats,
                 unreadNotificationsCount = if (appSettings.notificationsEnabled) userNotifications.count { !it.isRead } else 0,
                 hasUnreadChat = hasUnreadChat,
@@ -459,15 +476,23 @@ fun AppNavGraph(
                 },
                 onOpenTASheetClick = { navController.navigate(ScreenRoutes.TA_SHEET_PREVIEW) },
                 onOpenChatClick = {
+                    myTeam?.let { selectedTeamId = it.teamId }
                     lastSeenChatTimestampMs = System.currentTimeMillis()
                     navController.navigate(ScreenRoutes.TEAM_GROUP_CHAT)
                 },
                 onHomeChatClick = {
-                    if (myTeam == null) {
-                        Toast.makeText(appContext, "أنت مش في أي تيم حالياً", Toast.LENGTH_SHORT).show()
-                    } else {
-                        lastSeenChatTimestampMs = System.currentTimeMillis()
-                        navController.navigate(ScreenRoutes.TEAM_GROUP_CHAT)
+                    when {
+                        myTeams.isEmpty() -> {
+                            Toast.makeText(appContext, "أنت مش في أي تيم حالياً", Toast.LENGTH_SHORT).show()
+                        }
+                        myTeams.size == 1 -> {
+                            selectedTeamId = myTeams.first().teamId
+                            lastSeenChatTimestampMs = System.currentTimeMillis()
+                            navController.navigate(ScreenRoutes.TEAM_GROUP_CHAT)
+                        }
+                        else -> {
+                            showHomeChatPicker = true
+                        }
                     }
                 },
                 onReviewRequestsClick = {
@@ -609,6 +634,51 @@ fun AppNavGraph(
                     }
                 }
             )
+
+            if (showHomeChatPicker) {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { showHomeChatPicker = false },
+                    title = {
+                        androidx.compose.material3.Text(
+                            text = "اختر شات الفريق",
+                            fontFamily = com.stackmates.teamseat.core.theme.TajawalFontFamily,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                        )
+                    },
+                    text = {
+                        androidx.compose.foundation.layout.Column(
+                            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                        ) {
+                            myTeams.forEach { teamOption ->
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = {
+                                        showHomeChatPicker = false
+                                        selectedTeamId = teamOption.teamId
+                                        selectedMyTeamId = teamOption.teamId
+                                        lastSeenChatTimestampMs = System.currentTimeMillis()
+                                        navController.navigate(ScreenRoutes.TEAM_GROUP_CHAT)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    androidx.compose.material3.Text(
+                                        text = "${teamOption.projectName} • ${teamOption.category}",
+                                        fontFamily = com.stackmates.teamseat.core.theme.TajawalFontFamily
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {},
+                    dismissButton = {
+                        androidx.compose.material3.TextButton(onClick = { showHomeChatPicker = false }) {
+                            androidx.compose.material3.Text(
+                                text = "إلغاء",
+                                fontFamily = com.stackmates.teamseat.core.theme.TajawalFontFamily
+                            )
+                        }
+                    }
+                )
+            }
         }
 
         composable(ScreenRoutes.SEARCH) {
@@ -638,7 +708,7 @@ fun AppNavGraph(
                 team = selectedTeam,
                 seats = seats,
                 canViewMemberNames = selectedTeam.leaderId == currentUser?.uid ||
-                    currentUser?.currentTeamId == selectedTeam.teamId,
+                    myTeams.any { it.teamId == selectedTeam.teamId },
                 onOpenSeatMapClick = { navController.navigate(ScreenRoutes.SEAT_MAP) },
                 onBackClick = { navController.popBackStack() }
             )
@@ -731,7 +801,7 @@ fun AppNavGraph(
                 seats = seats,
                 isCurrentUserLeader = currentUser?.uid == selectedTeam.leaderId || currentUser?.isLeader == true,
                 canViewMemberNames = selectedTeam.leaderId == currentUser?.uid ||
-                    currentUser?.currentTeamId == selectedTeam.teamId,
+                    myTeams.any { it.teamId == selectedTeam.teamId },
                 onSeatClick = { clickedSeatLabel ->
                     val targetSeat = seats.firstOrNull {
                         it.seatLabel == clickedSeatLabel || it.id == clickedSeatLabel
@@ -883,7 +953,8 @@ fun AppNavGraph(
         }
 
         composable(ScreenRoutes.TEAM_GROUP_CHAT) {
-            val activeTeam = teams.firstOrNull { it.teamId == currentUser?.currentTeamId }
+            val activeTeam = teams.firstOrNull { it.teamId == selectedTeamId }
+                ?: myTeam
                 ?: teams.firstOrNull()
                 ?: MockDataProvider.sampleTeam
             val liveMessages by teamRepository.observeTeamMessages(activeTeam.teamId)
@@ -907,6 +978,20 @@ fun AppNavGraph(
                             text = messageText,
                             senderAvatarEmoji = currentUser?.avatarEmoji ?: "👩‍💻",
                             senderPhotoBase64 = currentUser?.photoBase64 ?: ""
+                        )
+                    }
+                },
+                onSendVoiceClick = { audioBase64, durationSec ->
+                    scope.launch {
+                        teamRepository.sendTeamMessage(
+                            teamId = activeTeam.teamId,
+                            senderId = currentUser?.uid ?: "user_anon",
+                            senderName = currentUser?.name ?: "عضو",
+                            text = "🎤 رسالة صوتية",
+                            senderAvatarEmoji = currentUser?.avatarEmoji ?: "👩‍💻",
+                            senderPhotoBase64 = currentUser?.photoBase64 ?: "",
+                            audioBase64 = audioBase64,
+                            audioDurationSec = durationSec
                         )
                     }
                 },

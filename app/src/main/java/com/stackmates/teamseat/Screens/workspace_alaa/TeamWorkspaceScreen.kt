@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -100,6 +102,8 @@ import com.stackmates.teamseat.ui.components.rememberAnimatedProgress
 fun TeamWorkspaceScreen(
     team: Team = MockDataProvider.sampleTeam,
     seats: List<Seat> = MockDataProvider.sampleSeats,
+    myTeams: List<Team> = emptyList(),
+    onSelectTeamClick: (String) -> Unit = {},
     isLeader: Boolean = false,
     pendingRequestsCount: Int = 0,
     hasUnreadCalendar: Boolean = false,
@@ -204,6 +208,35 @@ fun TeamWorkspaceScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp)
             ) {
+                if (myTeams.size > 1) {
+                    item {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(vertical = 2.dp)
+                        ) {
+                            items(myTeams, key = { it.teamId }) { itemTeam ->
+                                val isSelected = itemTeam.teamId == team.teamId
+                                Surface(
+                                    color = if (isSelected) TeamSeatPrimaryTeal else TeamSeatSoftTealPill,
+                                    shape = RoundedCornerShape(50),
+                                    modifier = Modifier.clip(RoundedCornerShape(50)).let { mod ->
+                                        mod
+                                    },
+                                    onClick = { onSelectTeamClick(itemTeam.teamId) }
+                                ) {
+                                    Text(
+                                        text = "${itemTeam.projectName} • ${itemTeam.category}",
+                                        fontFamily = TajawalFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                        color = if (isSelected) Color.White else TeamSeatPrimaryTeal,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
                 // 1. كارت جاهزية الفريق الدائري + الشريط السفلي للإشراف
                 item {
                     StaggeredAnimatedItem(index = 0) {

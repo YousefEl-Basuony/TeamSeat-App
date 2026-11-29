@@ -36,5 +36,7 @@ data class TeamChatMessage(
     val text: String = "",
     val timeLabel: String = "",
     val timestampMs: Long = System.currentTimeMillis(),
-    val readBy: List<String> = emptyList()
+    val readBy: List<String> = emptyList(),
+    val audioBase64: String = "",
+    val audioDurationSec: Int = 0
 )

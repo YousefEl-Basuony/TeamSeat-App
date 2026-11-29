@@ -80,6 +80,26 @@ class FirebaseTeamSeatRepository(
         awaitClose { registration.remove() }
     }
 
+    override fun observeBookedSeatsForUser(userId: String): Flow<List<Seat>> = callbackFlow {
+        if (userId.isBlank()) {
+            trySend(emptyList())
+            awaitClose { }
+            return@callbackFlow
+        }
+        val registration = seatsCollection
+            .whereEqualTo("applicantId", userId)
+            .whereEqualTo("status", SeatStatus.BOOKED.name)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) {
+                    trySend(emptyList())
+                    return@addSnapshotListener
+                }
+                val seats = snapshot.documents.mapNotNull { it.toSeat() }
+                trySend(seats)
+            }
+        awaitClose { registration.remove() }
+    }
+
     override fun observeApplicantSeats(applicantId: String): Flow<List<Seat>> = callbackFlow {
         if (applicantId.isBlank()) {
             trySend(emptyList())
@@ -450,7 +470,9 @@ class FirebaseTeamSeatRepository(
                         text = text,
                         timeLabel = doc.getString("timeLabel") ?: "",
                         timestampMs = doc.getLong("timestampMs") ?: 0L,
-                        readBy = readByList
+                        readBy = readByList,
+                        audioBase64 = doc.getString("audioBase64") ?: "",
+                        audioDurationSec = (doc.getLong("audioDurationSec") ?: 0L).toInt()
                     )
                 }
                 trySend(msgs)
@@ -464,20 +486,25 @@ class FirebaseTeamSeatRepository(
         senderName: String,
         text: String,
         senderAvatarEmoji: String,
-        senderPhotoBase64: String
+        senderPhotoBase64: String,
+        audioBase64: String,
+        audioDurationSec: Int
     ): Result<Unit> = runCatching {
         val now = System.currentTimeMillis()
         val timeLabel = SimpleDateFormat("hh:mm a", Locale("ar")).format(Date(now))
+        val effectiveText = if (text.isBlank() && audioBase64.isNotBlank()) "🎤 رسالة صوتية" else text.trim()
         val data = hashMapOf(
             "teamId" to teamId,
             "senderId" to senderId,
             "senderName" to senderName,
             "senderAvatarEmoji" to senderAvatarEmoji,
             "senderPhotoBase64" to senderPhotoBase64,
-            "text" to text.trim(),
+            "text" to effectiveText,
             "timeLabel" to timeLabel,
             "timestampMs" to now,
-            "readBy" to listOf(senderId)
+            "readBy" to listOf(senderId),
+            "audioBase64" to audioBase64,
+            "audioDurationSec" to audioDurationSec
         )
         teamsCollection.document(teamId).collection("messages").add(data).await()
         Unit

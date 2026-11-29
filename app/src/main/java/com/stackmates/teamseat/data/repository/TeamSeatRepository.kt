@@ -23,6 +23,7 @@ interface TeamSeatRepository {
     fun observeTeams(): Flow<List<Team>>
     fun observeTeamSeats(teamId: String): Flow<List<Seat>>
     fun observeApplicantSeats(applicantId: String): Flow<List<Seat>>
+    fun observeBookedSeatsForUser(userId: String): Flow<List<Seat>>
 
     suspend fun createTeam(
         projectName: String,
@@ -59,7 +60,9 @@ interface TeamSeatRepository {
         senderName: String,
         text: String,
         senderAvatarEmoji: String = "👩‍💻",
-        senderPhotoBase64: String = ""
+        senderPhotoBase64: String = "",
+        audioBase64: String = "",
+        audioDurationSec: Int = 0
     ): Result<Unit>
     suspend fun markTeamMessagesRead(teamId: String, readerId: String): Result<Unit>
     fun observeTeamEvents(teamId: String): Flow<List<CalendarEvent>>
@@ -109,6 +112,11 @@ class FakeTeamSeatRepository : TeamSeatRepository {
             list.filter { it.applicantId == applicantId && it.status == SeatStatus.PENDING }
         }
     }
+
+    override fun observeBookedSeatsForUser(userId: String): Flow<List<Seat>> =
+        _seats.map { list ->
+            list.filter { it.applicantId == userId && it.status == SeatStatus.BOOKED }
+        }
 
     private fun cleanupExpiredPendingSeats() {
         val now = System.currentTimeMillis()
@@ -267,7 +275,9 @@ class FakeTeamSeatRepository : TeamSeatRepository {
         senderName: String,
         text: String,
         senderAvatarEmoji: String,
-        senderPhotoBase64: String
+        senderPhotoBase64: String,
+        audioBase64: String,
+        audioDurationSec: Int
     ): Result<Unit> {
         val msg = TeamChatMessage(
             id = "msg_${System.currentTimeMillis()}",
@@ -278,7 +288,9 @@ class FakeTeamSeatRepository : TeamSeatRepository {
             senderPhotoBase64 = senderPhotoBase64,
             text = text,
             timeLabel = "الآن",
-            readBy = listOf(senderId)
+            readBy = listOf(senderId),
+            audioBase64 = audioBase64,
+            audioDurationSec = audioDurationSec
         )
         _messages.value = _messages.value + msg
         return Result.success(Unit)

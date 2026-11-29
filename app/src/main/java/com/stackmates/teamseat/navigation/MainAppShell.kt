@@ -110,6 +110,9 @@ fun MainAppShell(
     currentUser: User,
     teams: List<Team>,
     seats: List<Seat>,
+    myTeams: List<Team> = emptyList(),
+    selectedMyTeamId: String = "",
+    onSelectMyTeam: (String) -> Unit = {},
     myTeamSeats: List<Seat> = seats,
     unreadNotificationsCount: Int = 0,
     hasUnreadChat: Boolean = false,
@@ -202,9 +205,16 @@ fun MainAppShell(
                         )
 
                         2 -> {
-                            val myTeam = teams.firstOrNull {
-                                !currentUser.currentTeamId.isNullOrBlank() && it.teamId == currentUser.currentTeamId
-                            } ?: teams.firstOrNull { it.leaderId == currentUser.uid }
+                            val resolvedMyTeams = if (myTeams.isNotEmpty()) {
+                                myTeams
+                            } else {
+                                teams.filter {
+                                    (!currentUser.currentTeamId.isNullOrBlank() && it.teamId == currentUser.currentTeamId) ||
+                                        it.leaderId == currentUser.uid
+                                }
+                            }
+                            val myTeam = resolvedMyTeams.firstOrNull { it.teamId == selectedMyTeamId }
+                                ?: resolvedMyTeams.firstOrNull()
 
                             if (myTeam == null) {
                                 NoTeamWorkspaceScreen(
@@ -217,6 +227,8 @@ fun MainAppShell(
                                 TeamWorkspaceScreen(
                                     team = myTeam,
                                     seats = myTeamSeats,
+                                    myTeams = resolvedMyTeams,
+                                    onSelectTeamClick = onSelectMyTeam,
                                     isLeader = myTeam.leaderId == currentUser.uid,
                                     pendingRequestsCount = myTeamSeats.count { it.status == SeatStatus.PENDING },
                                     hasUnreadCalendar = hasUnreadCalendar,
