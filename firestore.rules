@@ -1,10 +1,173 @@
-rules_version='2'
+rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      // يشترط تسجيل الدخول لحماية بيانات الفرق والمستخدمين
-      allow read, write: if request.auth != null;
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() &&
+        'email' in request.auth.token &&
+        request.auth.token.email == 'youssefmohamedelbasouny@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true
+      );
+    }
+
+    function teamExists(teamId) {
+      return teamId != null && teamId != '' &&
+        exists(/databases/$(database)/documents/teams/$(teamId));
+    }
+
+    function isTeamLeader(teamId) {
+      return isSignedIn() &&
+        teamExists(teamId) &&
+        get(/databases/$(database)/documents/teams/$(teamId)).data.leaderId == request.auth.uid;
+    }
+
+    function isTeamLeaderAfter(teamId) {
+      return isSignedIn() &&
+        teamId != null && teamId != '' &&
+        existsAfter(/databases/$(database)/documents/teams/$(teamId)) &&
+        getAfter(/databases/$(database)/documents/teams/$(teamId)).data.leaderId == request.auth.uid;
+    }
+
+    function isTeamMember(teamId) {
+      return isSignedIn() &&
+        teamExists(teamId) && (
+          get(/databases/$(database)/documents/teams/$(teamId)).data.leaderId == request.auth.uid ||
+          (
+            'memberIds' in get(/databases/$(database)/documents/teams/$(teamId)).data &&
+            request.auth.uid in get(/databases/$(database)/documents/teams/$(teamId)).data.memberIds
+          ) ||
+          (
+            exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.currentTeamId == teamId
+          )
+        );
+    }
+
+    match /users/{uid} {
+      allow read: if isSignedIn();
+
+      allow create: if isAdmin() || (
+        isOwner(uid) &&
+        (!('isAdmin' in request.resource.data) || request.resource.data.isAdmin == false) &&
+        (!('isBanned' in request.resource.data) || request.resource.data.isBanned == false)
+      );
+
+      allow update: if isAdmin() || (
+        isOwner(uid) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'isBanned'])
+      ) || (
+        isSignedIn() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentTeamId']) && (
+          (
+            request.resource.data.currentTeamId == null && (
+              resource.data.currentTeamId == null ||
+              !teamExists(resource.data.currentTeamId) ||
+              isTeamLeader(resource.data.currentTeamId)
+            )
+          ) ||
+          isTeamLeader(request.resource.data.currentTeamId)
+        )
+      );
+
+      allow delete: if isOwner(uid) || isAdmin();
+
+      match /notifications/{notificationId} {
+        allow read, update, delete: if isOwner(uid) || isAdmin();
+        allow create: if isSignedIn() &&
+          request.resource.data.keys().hasAll(['title', 'message', 'type']);
+      }
+    }
+
+    match /broadcasts/{broadcastId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /teams/{teamId} {
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+        request.resource.data.leaderId == request.auth.uid;
+
+      allow update: if isAdmin() ||
+        resource.data.leaderId == request.auth.uid || (
+          isSignedIn() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds']) &&
+          'memberIds' in resource.data &&
+          request.resource.data.memberIds == resource.data.memberIds.removeAll([request.auth.uid])
+        );
+
+      allow delete: if isAdmin() || resource.data.leaderId == request.auth.uid;
+
+      match /messages/{messageId} {
+        allow read: if isAdmin() || isTeamMember(teamId);
+        allow create: if (isAdmin() || isTeamMember(teamId)) &&
+          request.resource.data.senderId == request.auth.uid;
+        allow update: if isAdmin() || (
+          isTeamMember(teamId) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy'])
+        );
+        allow delete: if isAdmin() || isTeamLeader(teamId);
+      }
+
+      match /events/{eventId} {
+        allow read, create: if isAdmin() || isTeamMember(teamId);
+        allow update, delete: if isAdmin() || isTeamLeader(teamId);
+      }
+    }
+
+    match /seats/{seatId} {
+      allow read: if isSignedIn();
+
+      allow create: if isAdmin() ||
+        isTeamLeader(request.resource.data.teamId) ||
+        isTeamLeaderAfter(request.resource.data.teamId);
+
+      allow update: if isAdmin() ||
+        isTeamLeader(resource.data.teamId) || (
+          isSignedIn() &&
+          resource.data.status == 'AVAILABLE' &&
+          request.resource.data.status == 'PENDING' &&
+          request.resource.data.applicantId == request.auth.uid
+        ) || (
+          isSignedIn() &&
+          resource.data.applicantId == request.auth.uid &&
+          request.resource.data.status == 'AVAILABLE' &&
+          request.resource.data.applicantId == null
+        ) || (
+          isSignedIn() &&
+          resource.data.status == 'PENDING' &&
+          resource.data.expiresAt != null &&
+          request.time.toMillis() > resource.data.expiresAt &&
+          request.resource.data.status == 'AVAILABLE' &&
+          request.resource.data.applicantId == null
+        ) || (
+          isSignedIn() &&
+          resource.data.status == 'PENDING' &&
+          resource.data.applicantId != null &&
+          request.resource.data.status == 'AVAILABLE' &&
+          request.resource.data.applicantId == null &&
+          existsAfter(/databases/$(database)/documents/users/$(resource.data.applicantId)) &&
+          isTeamLeader(getAfter(/databases/$(database)/documents/users/$(resource.data.applicantId)).data.currentTeamId)
+        );
+
+      allow delete: if isAdmin() || isTeamLeader(resource.data.teamId);
     }
   }
 }

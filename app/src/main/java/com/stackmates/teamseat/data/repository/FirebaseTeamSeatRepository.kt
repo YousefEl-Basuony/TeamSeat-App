@@ -4,6 +4,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.stackmates.teamseat.core.model.AdminBroadcast
 import com.stackmates.teamseat.core.model.CalendarEvent
 import com.stackmates.teamseat.core.model.NotificationItem
 import com.stackmates.teamseat.core.model.NotificationType
@@ -77,6 +78,18 @@ class FirebaseTeamSeatRepository(
                 }
                 trySend(seats)
             }
+        awaitClose { registration.remove() }
+    }
+
+    override fun observeAllSeats(): Flow<List<Seat>> = callbackFlow {
+        val registration = seatsCollection.addSnapshotListener { snapshot, error ->
+            if (error != null || snapshot == null) {
+                trySend(emptyList())
+                return@addSnapshotListener
+            }
+            val seats = snapshot.documents.mapNotNull { it.toSeat() }
+            trySend(seats)
+        }
         awaitClose { registration.remove() }
     }
 
@@ -155,7 +168,8 @@ class FirebaseTeamSeatRepository(
             supervisorDoctor = supervisorDoctor.ifBlank { "د. محمد كاظم" },
             teachingAssistant = teachingAssistant.ifBlank { "م. شهد أحمد عبدالسلام" },
             githubRepo = githubRepo.trim(),
-            driveFolder = driveFolder.trim()
+            driveFolder = driveFolder.trim(),
+            memberIds = listOf(leaderId)
         )
 
         val batch = firestore.batch()
@@ -263,6 +277,8 @@ class FirebaseTeamSeatRepository(
             .whereEqualTo("status", SeatStatus.PENDING.name)
             .get()
             .await()
+        val applicantUserRef = firestore.collection("users").document(applicantId)
+        val applicantUserExists = applicantUserRef.get().await().exists()
 
         val batch = firestore.batch()
         batch.update(
@@ -272,6 +288,13 @@ class FirebaseTeamSeatRepository(
                 "expiresAt" to null
             )
         )
+
+        if (!teamId.isNullOrBlank()) {
+            batch.update(teamsCollection.document(teamId), "memberIds", FieldValue.arrayUnion(applicantId))
+            if (applicantUserExists) {
+                batch.update(applicantUserRef, "currentTeamId", teamId)
+            }
+        }
 
         otherPendingSnap.documents
             .filter { it.id != seatId }
@@ -292,9 +315,6 @@ class FirebaseTeamSeatRepository(
 
         if (!teamId.isNullOrBlank()) {
             runCatching {
-                firestore.collection("users").document(applicantId)
-                    .update("currentTeamId", teamId)
-                    .await()
                 val teamDoc = teamsCollection.document(teamId).get().await()
                 val projectName = teamDoc.getString("projectName").orEmpty()
                 sendUserNotification(
@@ -358,11 +378,17 @@ class FirebaseTeamSeatRepository(
 
         if (!applicantId.isNullOrBlank()) {
             runCatching {
-                firestore.collection("users").document(applicantId)
-                    .update("currentTeamId", null)
-                    .await()
+                val userRef = firestore.collection("users").document(applicantId)
+                if (userRef.get().await().getString("currentTeamId") == teamId) {
+                    userRef.update("currentTeamId", null).await()
+                }
             }
             if (!teamId.isNullOrBlank()) {
+                runCatching {
+                    teamsCollection.document(teamId)
+                        .update("memberIds", FieldValue.arrayRemove(applicantId))
+                        .await()
+                }
                 runCatching {
                     val teamDoc = teamsCollection.document(teamId).get().await()
                     val projectName = teamDoc.getString("projectName").orEmpty()
@@ -401,16 +427,21 @@ class FirebaseTeamSeatRepository(
 
         if (leaderId.isNotBlank()) {
             runCatching {
-                firestore.collection("users").document(leaderId).update(
-                    mapOf("currentTeamId" to null, "isLeader" to false)
-                ).await()
+                val leaderRef = firestore.collection("users").document(leaderId)
+                val leaderDoc = leaderRef.get().await()
+                val updates = mutableMapOf<String, Any?>("isLeader" to false)
+                if (leaderDoc.getString("currentTeamId") == teamId) {
+                    updates["currentTeamId"] = null
+                }
+                leaderRef.update(updates).await()
             }
         }
         memberIds.forEach { memberId ->
             runCatching {
-                firestore.collection("users").document(memberId)
-                    .update("currentTeamId", null)
-                    .await()
+                val memberRef = firestore.collection("users").document(memberId)
+                if (memberRef.get().await().getString("currentTeamId") == teamId) {
+                    memberRef.update("currentTeamId", null).await()
+                }
                 sendUserNotification(
                     userId = memberId,
                     title = "تم حذف الفريق",
@@ -634,12 +665,22 @@ class FirebaseTeamSeatRepository(
                         timeAgo = doc.getString("timeAgo") ?: "الآن",
                         type = type,
                         isRead = doc.getBoolean("isRead") ?: false,
-                        teamId = doc.getString("teamId") ?: ""
+                        teamId = doc.getString("teamId") ?: "",
+                        createdAt = doc.getLong("createdAt") ?: 0L
                     )
                 }
                 trySend(items)
             }
         awaitClose { registration.remove() }
+    }
+
+    override suspend fun markNotificationRead(userId: String, notificationId: String): Result<Unit> = runCatching {
+        if (userId.isBlank() || notificationId.isBlank()) return@runCatching
+        firestore.collection("users").document(userId)
+            .collection("notifications").document(notificationId)
+            .update("isRead", true)
+            .await()
+        Unit
     }
 
     override suspend fun markAllNotificationsRead(userId: String): Result<Unit> = runCatching {
@@ -764,9 +805,15 @@ class FirebaseTeamSeatRepository(
         batch.commit().await()
 
         runCatching {
-            firestore.collection("users").document(memberId)
-                .update("currentTeamId", null)
+            teamsCollection.document(teamId)
+                .update("memberIds", FieldValue.arrayRemove(memberId))
                 .await()
+        }
+        runCatching {
+            val memberRef = firestore.collection("users").document(memberId)
+            if (memberRef.get().await().getString("currentTeamId") == teamId) {
+                memberRef.update("currentTeamId", null).await()
+            }
             val teamDoc = teamsCollection.document(teamId).get().await()
             val leaderId = teamDoc.getString("leaderId").orEmpty()
             val projectName = teamDoc.getString("projectName").orEmpty()
@@ -843,9 +890,97 @@ class FirebaseTeamSeatRepository(
         Unit
     }
 
+    override fun observeAdminBroadcasts(): Flow<List<AdminBroadcast>> = callbackFlow {
+        val registration = firestore.collection("broadcasts")
+            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) {
+                    trySend(emptyList())
+                    return@addSnapshotListener
+                }
+                val list = snapshot.documents.mapNotNull { doc ->
+                    val title = doc.getString("title") ?: return@mapNotNull null
+                    AdminBroadcast(
+                        id = doc.id,
+                        title = title,
+                        message = doc.getString("message") ?: "",
+                        senderEmail = doc.getString("senderEmail") ?: "",
+                        recipientCount = (doc.getLong("recipientCount") ?: 0L).toInt(),
+                        timeAgo = doc.getString("timeAgo") ?: "الآن",
+                        createdAt = doc.getLong("createdAt") ?: 0L
+                    )
+                }
+                trySend(list)
+            }
+        awaitClose { registration.remove() }
+    }
+
+    override suspend fun sendAdminBroadcast(
+        title: String,
+        message: String,
+        senderEmail: String
+    ): Result<Int> = runCatching {
+        val cleanTitle = title.trim()
+        val cleanMessage = message.trim()
+        require(cleanTitle.isNotBlank() && cleanMessage.isNotBlank()) {
+            "من فضلك اكتب عنوان ونص الرسالة"
+        }
+
+        val now = System.currentTimeMillis()
+        val timeLabel = SimpleDateFormat("dd/MM hh:mm a", Locale("ar")).format(Date(now))
+        val usersSnap = firestore.collection("users").get().await()
+        val userIds = usersSnap.documents.map { it.id }.distinct()
+
+        val broadcastData = hashMapOf(
+            "title" to cleanTitle,
+            "message" to cleanMessage,
+            "senderEmail" to senderEmail,
+            "recipientCount" to userIds.size,
+            "timeAgo" to timeLabel,
+            "createdAt" to now
+        )
+        firestore.collection("broadcasts").add(broadcastData).await()
+
+        val notifPayload = hashMapOf(
+            "title" to cleanTitle,
+            "message" to cleanMessage,
+            "timeAgo" to timeLabel,
+            "type" to NotificationType.ADMIN_BROADCAST.name,
+            "isRead" to false,
+            "teamId" to "",
+            "createdAt" to now
+        )
+
+        userIds.chunked(400).forEach { chunk ->
+            val batch = firestore.batch()
+            chunk.forEach { uid ->
+                val notifRef = firestore.collection("users")
+                    .document(uid)
+                    .collection("notifications")
+                    .document()
+                batch.set(notifRef, notifPayload)
+            }
+            batch.commit().await()
+        }
+
+        userIds.size
+    }
+
+    override suspend fun saveFcmToken(uid: String, token: String): Result<Unit> = runCatching {
+        if (uid.isBlank() || token.isBlank()) return@runCatching
+        firestore.collection("users")
+            .document(uid)
+            .update("fcmToken", token)
+            .await()
+        Unit
+    }
+
     private fun DocumentSnapshot.toTeam(): Team? {
         val teamId = getString("teamId") ?: id
         val projectName = getString("projectName") ?: return null
+        val memberIds = (get("memberIds") as? List<*>)
+            ?.filterIsInstance<String>()
+            ?: emptyList()
         return Team(
             teamId = teamId,
             projectName = projectName,
@@ -860,6 +995,7 @@ class FirebaseTeamSeatRepository(
             teachingAssistant = getString("teachingAssistant") ?: "م. شهد أحمد عبدالسلام",
             githubRepo = getString("githubRepo") ?: "",
             driveFolder = getString("driveFolder") ?: "",
+            memberIds = memberIds,
             createdAt = getLong("createdAt") ?: System.currentTimeMillis()
         )
     }
@@ -896,6 +1032,7 @@ class FirebaseTeamSeatRepository(
         "teachingAssistant" to teachingAssistant,
         "githubRepo" to githubRepo,
         "driveFolder" to driveFolder,
+        "memberIds" to memberIds,
         "createdAt" to createdAt
     )
 

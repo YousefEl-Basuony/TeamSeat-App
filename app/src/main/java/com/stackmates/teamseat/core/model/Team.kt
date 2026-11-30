@@ -17,5 +17,6 @@ data class Team(
     val teachingAssistant: String = "م. شهد أحمد عبدالسلام",
     val githubRepo: String = "https://github.com/example/team-repo",
     val driveFolder: String = "https://drive.google.com/example",
+    val memberIds: List<String> = emptyList(),
     val createdAt: Long = System.currentTimeMillis()
 )

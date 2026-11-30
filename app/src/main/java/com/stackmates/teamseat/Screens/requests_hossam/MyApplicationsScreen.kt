@@ -65,7 +65,7 @@ fun MyApplicationsScreen(
                             .padding(start = 12.dp, end = 6.dp)
                             .size(40.dp)
                             .clip(CircleShape)
-                            .background(Color.White)
+                            .background(TeamSeatSurfaceColor)
                             .border(1.dp, TeamSeatCardBorderTeal, CircleShape)
                             .bounceClick(onClick = onBackClick),
                         contentAlignment = Alignment.Center
@@ -279,7 +279,7 @@ fun MyApplicationsScreen(
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(8.dp))
-                                            .background(Color.White)
+                                            .background(TeamSeatSurfaceColor)
                                             .border(1.dp, border, RoundedCornerShape(8.dp))
                                             .padding(horizontal = 10.dp, vertical = 4.dp)
                                     ) {
@@ -424,7 +424,7 @@ fun MyApplicationsScreen(
                             .weight(1f)
                             .height(46.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White)
+                            .background(TeamSeatSurfaceColor)
                             .border(1.2.dp, TeamSeatCardBorderTeal, RoundedCornerShape(12.dp))
                             .bounceClick { seatToCancel = null },
                         contentAlignment = Alignment.Center

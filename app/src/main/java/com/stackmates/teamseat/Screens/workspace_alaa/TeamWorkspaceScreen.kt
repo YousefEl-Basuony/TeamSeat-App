@@ -93,6 +93,7 @@ import com.stackmates.teamseat.ui.components.TeamSeatDividerColor
 import com.stackmates.teamseat.ui.components.TeamSeatPrimaryTeal
 import com.stackmates.teamseat.ui.components.TeamSeatScreenContainer
 import com.stackmates.teamseat.ui.components.TeamSeatSoftTealPill
+import com.stackmates.teamseat.ui.components.TeamSeatSurfaceColor
 import com.stackmates.teamseat.ui.components.TeamSeatTitleDark
 import com.stackmates.teamseat.ui.components.TeamSeatWarmOrange
 import com.stackmates.teamseat.ui.components.rememberAnimatedProgress
@@ -311,7 +312,7 @@ fun TeamWorkspaceScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(Color(0xFFF6FAFA))
+                                        .background(TeamSeatSurfaceColor)
                                         .padding(horizontal = 16.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.Center

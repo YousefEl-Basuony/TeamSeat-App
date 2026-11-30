@@ -1,8 +1,10 @@
 package com.stackmates.teamseat.data.repository
 
 import com.stackmates.teamseat.core.data.MockDataProvider
+import com.stackmates.teamseat.core.model.AdminBroadcast
 import com.stackmates.teamseat.core.model.CalendarEvent
 import com.stackmates.teamseat.core.model.NotificationItem
+import com.stackmates.teamseat.core.model.NotificationType
 import com.stackmates.teamseat.core.model.Seat
 import com.stackmates.teamseat.core.model.SeatStatus
 import com.stackmates.teamseat.core.model.Team
@@ -75,7 +77,9 @@ interface TeamSeatRepository {
         addedByName: String = "أحد أعضاء التيم",
         addedByUid: String = ""
     ): Result<Unit>
+    fun observeAllSeats(): Flow<List<Seat>>
     fun observeUserNotifications(userId: String): Flow<List<NotificationItem>>
+    suspend fun markNotificationRead(userId: String, notificationId: String): Result<Unit>
     suspend fun markAllNotificationsRead(userId: String): Result<Unit>
     suspend fun clearUserNotifications(userId: String): Result<Unit>
     fun observeAllUsers(): Flow<List<User>>
@@ -84,6 +88,9 @@ interface TeamSeatRepository {
     suspend fun setUserAdmin(uid: String, isAdmin: Boolean): Result<Unit>
     suspend fun deleteUserRecord(uid: String): Result<Unit>
     suspend fun setTeamLocked(teamId: String, locked: Boolean): Result<Unit>
+    fun observeAdminBroadcasts(): Flow<List<AdminBroadcast>>
+    suspend fun sendAdminBroadcast(title: String, message: String, senderEmail: String): Result<Int>
+    suspend fun saveFcmToken(uid: String, token: String): Result<Unit>
 }
 
 class FakeTeamSeatRepository : TeamSeatRepository {
@@ -92,6 +99,7 @@ class FakeTeamSeatRepository : TeamSeatRepository {
     private val _messages = MutableStateFlow<List<TeamChatMessage>>(emptyList())
     private val _events = MutableStateFlow(MockDataProvider.sampleCalendarEvents)
     private val _notifications = MutableStateFlow(MockDataProvider.sampleNotifications)
+    private val _broadcasts = MutableStateFlow<List<AdminBroadcast>>(emptyList())
 
     companion object {
         private const val FORTY_EIGHT_HOURS_MS = 48 * 60 * 60 * 1000L
@@ -323,7 +331,16 @@ class FakeTeamSeatRepository : TeamSeatRepository {
         return Result.success(Unit)
     }
 
+    override fun observeAllSeats(): Flow<List<Seat>> = _seats
+
     override fun observeUserNotifications(userId: String): Flow<List<NotificationItem>> = _notifications
+
+    override suspend fun markNotificationRead(userId: String, notificationId: String): Result<Unit> {
+        _notifications.value = _notifications.value.map {
+            if (it.id == notificationId) it.copy(isRead = true) else it
+        }
+        return Result.success(Unit)
+    }
 
     override suspend fun markAllNotificationsRead(userId: String): Result<Unit> {
         _notifications.value = _notifications.value.map { it.copy(isRead = true) }
@@ -360,4 +377,43 @@ class FakeTeamSeatRepository : TeamSeatRepository {
     override suspend fun deleteUserRecord(uid: String): Result<Unit> = Result.success(Unit)
 
     override suspend fun setTeamLocked(teamId: String, locked: Boolean): Result<Unit> = Result.success(Unit)
+
+    override fun observeAdminBroadcasts(): Flow<List<AdminBroadcast>> = _broadcasts
+
+    override suspend fun sendAdminBroadcast(
+        title: String,
+        message: String,
+        senderEmail: String
+    ): Result<Int> {
+        val cleanTitle = title.trim()
+        val cleanMessage = message.trim()
+        if (cleanTitle.isBlank() || cleanMessage.isBlank()) {
+            return Result.failure(IllegalArgumentException("من فضلك اكتب عنوان ونص الرسالة"))
+        }
+        val now = System.currentTimeMillis()
+        val broadcast = AdminBroadcast(
+            id = "bc_$now",
+            title = cleanTitle,
+            message = cleanMessage,
+            senderEmail = senderEmail,
+            recipientCount = 2,
+            timeAgo = "الآن",
+            createdAt = now
+        )
+        _broadcasts.value = listOf(broadcast) + _broadcasts.value
+        _notifications.value = listOf(
+            NotificationItem(
+                id = "notif_bc_$now",
+                title = cleanTitle,
+                message = cleanMessage,
+                timeAgo = "الآن",
+                type = NotificationType.ADMIN_BROADCAST,
+                isRead = false,
+                createdAt = now
+            )
+        ) + _notifications.value
+        return Result.success(2)
+    }
+
+    override suspend fun saveFcmToken(uid: String, token: String): Result<Unit> = Result.success(Unit)
 }

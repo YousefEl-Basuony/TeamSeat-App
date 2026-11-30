@@ -38,6 +38,7 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -73,8 +74,10 @@ import com.stackmates.teamseat.ui.components.TeamSeatCardBorderWarm
 import com.stackmates.teamseat.ui.components.TeamSeatPrimaryTeal
 import com.stackmates.teamseat.ui.components.TeamSeatScreenContainer
 import com.stackmates.teamseat.ui.components.TeamSeatSoftTealPill
+import com.stackmates.teamseat.ui.components.TeamSeatSurfaceColor
 import com.stackmates.teamseat.ui.components.TeamSeatTitleDark
 import com.stackmates.teamseat.ui.components.TeamSeatWarmOrange
+import com.stackmates.teamseat.ui.components.appDarkModeEnabled
 import com.stackmates.teamseat.ui.components.bounceClick
 import com.stackmates.teamseat.ui.components.rememberAnimatedProgress
 
@@ -108,7 +111,7 @@ fun TeamDetailsOverviewScreen(
                             .padding(start = 12.dp)
                             .size(40.dp)
                             .clip(CircleShape)
-                            .background(Color.White)
+                            .background(TeamSeatSurfaceColor)
                             .border(1.dp, TeamSeatCardBorderTeal, CircleShape)
                             .bounceClick(onClick = onBackClick),
                         contentAlignment = Alignment.Center
@@ -347,7 +350,7 @@ fun TeamDetailsOverviewScreen(
                                         .height(8.dp)
                                         .clip(RoundedCornerShape(50)),
                                     color = TeamSeatPrimaryTeal,
-                                    trackColor = Color(0xFFE0EEEE),
+                                    trackColor = TeamSeatSoftTealPill,
                                     strokeCap = StrokeCap.Round
                                 )
                             }
@@ -391,7 +394,7 @@ fun TeamDetailsOverviewScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Surface(
-                                color = Color(0xFFFFECD9),
+                                color = if (appDarkModeEnabled) Color(0xFF3A2A1C) else Color(0xFFFFECD9),
                                 shape = RoundedCornerShape(50),
                                 border = BorderStroke(1.dp, TeamSeatCardBorderWarm)
                             ) {
@@ -414,6 +417,65 @@ fun TeamDetailsOverviewScreen(
                                         fontSize = 11.sp,
                                         maxLines = 1,
                                         softWrap = false
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (team.isCompleted || team.githubRepo.isNotBlank() || team.driveFolder.isNotBlank()) {
+                item {
+                    val localContext = androidx.compose.ui.platform.LocalContext.current
+                    TeamSeatCard(isWarmHighlight = team.isCompleted, contentPadding = 14.dp) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = if (team.isCompleted) "تم تنفيذ المشروع ✓ — الروابط والمخرجات" else "روابط المشروع",
+                                fontFamily = TajawalFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = TeamSeatTitleDark,
+                                fontSize = 14.sp
+                            )
+                            if (team.githubRepo.isNotBlank()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        runCatching {
+                                            val url = if (team.githubRepo.startsWith("http")) team.githubRepo else "https://${team.githubRepo}"
+                                            localContext.startActivity(
+                                                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = "GitHub Repo: ${team.githubRepo}",
+                                        fontFamily = TajawalFontFamily,
+                                        color = TeamSeatPrimaryTeal,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            if (team.driveFolder.isNotBlank()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        runCatching {
+                                            val url = if (team.driveFolder.startsWith("http")) team.driveFolder else "https://${team.driveFolder}"
+                                            localContext.startActivity(
+                                                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = "Google Drive: ${team.driveFolder}",
+                                        fontFamily = TajawalFontFamily,
+                                        color = TeamSeatTitleDark,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }

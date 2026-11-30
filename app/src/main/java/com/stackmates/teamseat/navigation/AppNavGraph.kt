@@ -24,7 +24,9 @@ import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.messaging.FirebaseMessaging
 import com.stackmates.teamseat.R
+import com.stackmates.teamseat.notifications.TeamSeatNotificationHelper
 import com.stackmates.teamseat.core.data.MockDataProvider
 import com.stackmates.teamseat.core.model.NotificationType
 import com.stackmates.teamseat.core.model.SeatStatus
@@ -92,14 +94,47 @@ fun AppNavGraph(
     val currentUser by authRepository.currentUser.collectAsState()
     val activePersona by authRepository.activePersona.collectAsState()
     val teams by teamRepository.observeTeams().collectAsState(initial = emptyList())
+    val adminBroadcasts by teamRepository.observeAdminBroadcasts().collectAsState(initial = emptyList())
     val userNotifications by teamRepository.observeUserNotifications(
         currentUser?.uid.orEmpty()
     ).collectAsState(initial = emptyList())
 
     LaunchedEffect(currentUser) {
-        currentUser?.let {
-            savedAccountManager.saveAccount(it)
+        currentUser?.let { user ->
+            savedAccountManager.saveAccount(user)
             savedAccounts = savedAccountManager.getSavedAccounts()
+            TeamSeatNotificationHelper.ensureBaselineInitialized(appContext, user.uid)
+            runCatching {
+                FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                    if (!token.isNullOrBlank()) {
+                        scope.launch { teamRepository.saveFcmToken(user.uid, token) }
+                    }
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(userNotifications, currentUser?.uid) {
+        val uid = currentUser?.uid ?: return@LaunchedEffect
+        TeamSeatNotificationHelper.ensureBaselineInitialized(appContext, uid)
+        val lastMs = TeamSeatNotificationHelper.getLastNotifMs(appContext, uid)
+        val fresh = userNotifications
+            .filter { !it.isRead && it.createdAt > lastMs }
+            .sortedBy { it.createdAt }
+        if (fresh.isNotEmpty()) {
+            fresh.takeLast(3).forEach { item ->
+                TeamSeatNotificationHelper.showNotification(
+                    context = appContext,
+                    notificationId = item.id.hashCode(),
+                    title = item.title,
+                    body = item.message
+                )
+            }
+            TeamSeatNotificationHelper.setLastNotifMs(
+                appContext,
+                uid,
+                fresh.maxOf { it.createdAt }
+            )
         }
     }
 
@@ -126,7 +161,15 @@ fun AppNavGraph(
 
     val myBookedSeats by teamRepository.observeBookedSeatsForUser(currentUser?.uid.orEmpty())
         .collectAsState(initial = emptyList())
+    val allSeats by teamRepository.observeAllSeats()
+        .collectAsState(initial = emptyList())
     var selectedMyTeamId by remember { mutableStateOf("") }
+    val leaderTeamIds = remember(teams, currentUser) {
+        teams.filter { it.leaderId == currentUser?.uid }.map { it.teamId }.toSet()
+    }
+    val leaderPendingSeats = remember(allSeats, leaderTeamIds) {
+        allSeats.filter { it.teamId in leaderTeamIds && it.status == SeatStatus.PENDING }
+    }
     val myTeams = remember(teams, myBookedSeats, currentUser) {
         teams.filter { t ->
             t.leaderId == currentUser?.uid ||
@@ -150,6 +193,32 @@ fun AppNavGraph(
     }
     val hasUnreadCalendar = myTeam != null && myTeamEvents.isNotEmpty() &&
         myTeamEvents.firstOrNull()?.id != lastSeenCalendarEventId
+
+    LaunchedEffect(myTeamMessages, currentUser?.uid) {
+        val uid = currentUser?.uid ?: return@LaunchedEffect
+        TeamSeatNotificationHelper.ensureBaselineInitialized(appContext, uid)
+        val lastChatMs = TeamSeatNotificationHelper.getLastChatMs(appContext, uid)
+        val incoming = myTeamMessages
+            .filter { it.senderId != uid && it.timestampMs > lastChatMs }
+            .sortedBy { it.timestampMs }
+        if (incoming.isNotEmpty()) {
+            val isInChat = navController.currentDestination?.route == ScreenRoutes.TEAM_GROUP_CHAT
+            if (!isInChat) {
+                val latest = incoming.last()
+                TeamSeatNotificationHelper.showNotification(
+                    context = appContext,
+                    notificationId = ("chat_${latest.teamId}").hashCode(),
+                    title = "رسالة جديدة من ${latest.senderName}",
+                    body = latest.text
+                )
+            }
+            TeamSeatNotificationHelper.setLastChatMs(
+                appContext,
+                uid,
+                incoming.maxOf { it.timestampMs }
+            )
+        }
+    }
 
     NavHost(
         navController = navController,
@@ -226,6 +295,7 @@ fun AppNavGraph(
                 adminEmail = currentUser?.email ?: "youssefmohamedelbasouny@gmail.com",
                 users = allUsers,
                 teams = teams,
+                broadcasts = adminBroadcasts,
                 onToggleBanUser = { uid, banned ->
                     scope.launch {
                         teamRepository.setUserBanned(uid, banned)
@@ -266,6 +336,20 @@ fun AppNavGraph(
                     scope.launch {
                         teamRepository.deleteTeam(teamId)
                         Toast.makeText(appContext, "تم حذف التيم", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onSendBroadcast = { title, message, onFinished ->
+                    scope.launch {
+                        val senderEmail = currentUser?.email ?: "youssefmohamedelbasouny@gmail.com"
+                        val result = teamRepository.sendAdminBroadcast(title, message, senderEmail)
+                        onFinished(result)
+                        result.onSuccess { count ->
+                            Toast.makeText(
+                                appContext,
+                                "تم إرسال الرسالة إلى $count مستخدم",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     }
                 },
                 onBackClick = { navController.popBackStack() }
@@ -348,7 +432,13 @@ fun AppNavGraph(
                         }
                     }
                 } catch (e: ApiException) {
-                    authError = "تم إلغاء تسجيل الدخول بحساب Google (${e.statusCode})"
+                    authError = when (e.statusCode) {
+                        7 -> "تعذر الاتصال بخدمات Google (7) — تأكد من الإنترنت أو جرّب شبكة أخرى"
+                        10 -> "خطأ في توقيع التطبيق مع Firebase (10) — راجع بصمة SHA-1"
+                        12501 -> "تم إلغاء تسجيل الدخول بحساب Google"
+                        12500 -> "تعذر تسجيل الدخول بـ Google — حدّث Google Play Services وحاول تاني"
+                        else -> "تعذر تسجيل الدخول بحساب Google (${e.statusCode})"
+                    }
                 }
             }
 
@@ -457,6 +547,7 @@ fun AppNavGraph(
                 onSelectMyTeam = { teamId -> selectedMyTeamId = teamId },
                 myTeamSeats = myTeamSeats,
                 unreadNotificationsCount = if (appSettings.notificationsEnabled) userNotifications.count { !it.isRead } else 0,
+                leaderPendingSeats = leaderPendingSeats,
                 hasUnreadChat = hasUnreadChat,
                 hasUnreadCalendar = hasUnreadCalendar,
                 savedAccounts = savedAccounts,
@@ -465,6 +556,10 @@ fun AppNavGraph(
                 onTeamClick = { teamId ->
                     selectedTeamId = teamId
                     navController.navigate(ScreenRoutes.TEAM_DETAILS_OVERVIEW)
+                },
+                onReviewLeaderRequestsClick = { teamId ->
+                    selectedTeamId = teamId
+                    navController.navigate(ScreenRoutes.REVIEW_APPLICATIONS)
                 },
                 onCreateTeamClick = { navController.navigate(ScreenRoutes.CREATE_TEAM_INFO) },
                 onNotificationsClick = { navController.navigate(ScreenRoutes.NOTIFICATIONS) },
@@ -776,6 +871,11 @@ fun AppNavGraph(
                             selectedTeamId = targetTeamId
                             navController.navigate(ScreenRoutes.TEAM_WORKSPACE)
                         }
+                    }
+                },
+                onMarkSingleReadClick = { notifId ->
+                    currentUser?.uid?.let { uid ->
+                        scope.launch { teamRepository.markNotificationRead(uid, notifId) }
                     }
                 },
                 onMarkAllReadClick = {

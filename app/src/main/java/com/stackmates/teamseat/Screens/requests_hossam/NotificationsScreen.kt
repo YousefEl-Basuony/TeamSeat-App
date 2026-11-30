@@ -46,6 +46,7 @@ import kotlinx.coroutines.launch
 fun NotificationsScreen(
     notifications: List<NotificationItem> = MockDataProvider.sampleNotifications,
     onNotificationClick: (NotificationItem) -> Unit = {},
+    onMarkSingleReadClick: (notificationId: String) -> Unit = {},
     onMarkAllReadClick: () -> Unit = {},
     onClearAllClick: () -> Unit = {},
     onBackClick: () -> Unit = {}
@@ -59,12 +60,16 @@ fun NotificationsScreen(
     val scope = rememberCoroutineScope()
 
     val filteredList = when (selectedFilter) {
-        "قبول" -> notificationList.filter { it.type == NotificationType.ACCEPTED }
         "طلبات" -> notificationList.filter { it.type == NotificationType.NEW_REQUEST }
-        "اعتماد" -> notificationList.filter { it.type == NotificationType.TEAM_LOCKED }
-        "مرفوض" -> notificationList.filter { it.type == NotificationType.REJECTED }
+        "التيم والمواعيد" -> notificationList.filter { it.type == NotificationType.TEAM_LOCKED }
+        "النتائج" -> notificationList.filter {
+            it.type == NotificationType.ACCEPTED || it.type == NotificationType.REJECTED
+        }
+        "إعلانات" -> notificationList.filter { it.type == NotificationType.ADMIN_BROADCAST }
         else -> notificationList
     }
+    val unreadFiltered = filteredList.filter { !it.isRead }
+    val readFiltered = filteredList.filter { it.isRead }
 
     val unreadCount = notificationList.count { !it.isRead }
 
@@ -285,31 +290,39 @@ fun NotificationsScreen(
 
                         HorizontalDivider(color = TeamSeatDividerColor, thickness = 0.8.dp)
 
-                        val filterOptions = listOf("الكل", "قبول", "طلبات", "اعتماد", "مرفوض")
+                        val filterOptions = listOf(
+                            "الكل" to notificationList.size,
+                            "طلبات" to notificationList.count { it.type == NotificationType.NEW_REQUEST },
+                            "التيم والمواعيد" to notificationList.count { it.type == NotificationType.TEAM_LOCKED },
+                            "النتائج" to notificationList.count {
+                                it.type == NotificationType.ACCEPTED || it.type == NotificationType.REJECTED
+                            },
+                            "إعلانات" to notificationList.count { it.type == NotificationType.ADMIN_BROADCAST }
+                        )
                         LazyRow(
                             modifier = Modifier.fillMaxWidth(),
                             contentPadding = PaddingValues(horizontal = 2.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            items(filterOptions) { filter ->
-                                val isSelected = selectedFilter == filter
+                            items(filterOptions) { (filterKey, count) ->
+                                val isSelected = selectedFilter == filterKey
                                 Box(
                                     modifier = Modifier
                                         .height(36.dp)
                                         .wrapContentWidth()
                                         .clip(RoundedCornerShape(18.dp))
-                                        .background(if (isSelected) TeamSeatPrimaryTeal else Color.White)
+                                        .background(if (isSelected) TeamSeatPrimaryTeal else TeamSeatSurfaceColor)
                                         .border(
                                             width = 1.dp,
                                             color = if (isSelected) TeamSeatPrimaryTeal else TeamSeatCardBorderTeal,
                                             shape = RoundedCornerShape(18.dp)
                                         )
-                                        .bounceClick { selectedFilter = filter }
+                                        .bounceClick { selectedFilter = filterKey }
                                         .padding(horizontal = 14.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = filter,
+                                        text = "$filterKey ($count)",
                                         fontFamily = TajawalFontFamily,
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (isSelected) Color.White else TeamSeatTitleDark,
@@ -365,49 +378,156 @@ fun NotificationsScreen(
                     }
                 }
             } else {
-                items(
-                    items = filteredList,
-                    key = { it.id }
-                ) { item ->
-                    val isWarm = item.type == NotificationType.NEW_REQUEST || item.type == NotificationType.REJECTED
-                    val visual = when (item.type) {
-                        NotificationType.ACCEPTED -> NotificationVisual(
-                            icon = Icons.Rounded.CheckCircle,
-                            tint = TeamSeatPrimaryTeal,
-                            tagText = "تم القبول ✓",
-                            border = TeamSeatCardBorderTeal
-                        )
-                        NotificationType.NEW_REQUEST -> NotificationVisual(
-                            icon = Icons.Rounded.HourglassTop,
-                            tint = TeamSeatWarmOrange,
-                            tagText = "طلب جديد",
-                            border = TeamSeatCardBorderWarm
-                        )
-                        NotificationType.TEAM_LOCKED -> NotificationVisual(
-                            icon = Icons.Rounded.Lock,
-                            tint = TeamSeatPrimaryTeal,
-                            tagText = "معتمد ومقفل",
-                            border = TeamSeatCardBorderTeal
-                        )
-                        NotificationType.REJECTED -> NotificationVisual(
-                            icon = Icons.Rounded.ErrorOutline,
-                            tint = TeamSeatDangerRed,
-                            tagText = "مرفوض ✕",
-                            border = TeamSeatCardBorderWarm
+                if (unreadFiltered.isNotEmpty()) {
+                    item {
+                        Text(
+                            text = "إشعارات جديدة (${unreadFiltered.size})",
+                            fontFamily = TajawalFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            color = TeamSeatWarmOrange,
+                            fontSize = 13.5.sp,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
                         )
                     }
+                    items(items = unreadFiltered, key = { "unread_${it.id}" }) { item ->
+                        val visual = notificationVisualFor(item.type)
 
-                    TeamSeatCard(
-                        isWarmHighlight = isWarm || !item.isRead,
-                        contentPadding = 16.dp,
-                        onClick = {
-                            val index = notificationList.indexOfFirst { it.id == item.id }
-                            if (index != -1) {
-                                notificationList[index] = item.copy(isRead = true)
+                        TeamSeatCard(
+                            isWarmHighlight = true,
+                            contentPadding = 16.dp,
+                            onClick = {
+                                val index = notificationList.indexOfFirst { it.id == item.id }
+                                if (index != -1) {
+                                    notificationList[index] = item.copy(isRead = true)
+                                }
+                                onMarkSingleReadClick(item.id)
+                                onNotificationClick(item)
                             }
-                            onNotificationClick(item)
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(42.dp)
+                                                .clip(CircleShape)
+                                                .background(TeamSeatSurfaceColor)
+                                                .border(1.dp, visual.border, CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = visual.icon,
+                                                contentDescription = null,
+                                                tint = visual.tint,
+                                                modifier = Modifier.size(21.dp)
+                                            )
+                                        }
+
+                                        Text(
+                                            text = item.title,
+                                            fontFamily = TajawalFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            color = TeamSeatTitleDark,
+                                            fontSize = 15.sp,
+                                            maxLines = 2
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.width(8.dp))
+
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(TeamSeatSurfaceColor)
+                                            .border(1.dp, visual.border, RoundedCornerShape(10.dp))
+                                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    ) {
+                                        Text(
+                                            text = visual.tagText,
+                                            fontFamily = TajawalFontFamily,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = visual.tint,
+                                            fontSize = 10.5.sp,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+
+                                Text(
+                                    text = item.message,
+                                    fontFamily = TajawalFontFamily,
+                                    color = TeamSeatTitleDark.copy(alpha = 0.85f),
+                                    fontSize = 13.sp,
+                                    lineHeight = 19.sp
+                                )
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Schedule,
+                                            contentDescription = null,
+                                            tint = TeamSeatBodyMuted,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = item.timeAgo,
+                                            fontFamily = TajawalFontFamily,
+                                            color = TeamSeatBodyMuted,
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(TeamSeatWarmOrange)
+                                    )
+                                }
+                            }
                         }
-                    ) {
+                    }
+                }
+
+                if (readFiltered.isNotEmpty()) {
+                    item {
+                        Text(
+                            text = "إشعارات سابقة (${readFiltered.size})",
+                            fontFamily = TajawalFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            color = TeamSeatBodyMuted,
+                            fontSize = 13.5.sp,
+                            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 2.dp)
+                        )
+                    }
+                    items(items = readFiltered, key = { "read_${it.id}" }) { item ->
+                        val isWarm = item.type == NotificationType.NEW_REQUEST ||
+                            item.type == NotificationType.REJECTED ||
+                            item.type == NotificationType.ADMIN_BROADCAST
+                        val visual = notificationVisualFor(item.type)
+
+                        TeamSeatCard(
+                            isWarmHighlight = isWarm,
+                            contentPadding = 16.dp,
+                            onClick = {
+                                onNotificationClick(item)
+                            }
+                        ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -518,6 +638,7 @@ fun NotificationsScreen(
                             }
                         }
                     }
+                }
                 }
             }
 
@@ -650,6 +771,39 @@ private data class NotificationVisual(
     val tagText: String,
     val border: Color
 )
+
+private fun notificationVisualFor(type: NotificationType): NotificationVisual = when (type) {
+    NotificationType.ACCEPTED -> NotificationVisual(
+        icon = Icons.Rounded.CheckCircle,
+        tint = TeamSeatPrimaryTeal,
+        tagText = "تم القبول ✓",
+        border = TeamSeatCardBorderTeal
+    )
+    NotificationType.NEW_REQUEST -> NotificationVisual(
+        icon = Icons.Rounded.HourglassTop,
+        tint = TeamSeatWarmOrange,
+        tagText = "طلب جديد",
+        border = TeamSeatCardBorderWarm
+    )
+    NotificationType.TEAM_LOCKED -> NotificationVisual(
+        icon = Icons.Rounded.NotificationsActive,
+        tint = TeamSeatPrimaryTeal,
+        tagText = "تحديث التيم",
+        border = TeamSeatCardBorderTeal
+    )
+    NotificationType.REJECTED -> NotificationVisual(
+        icon = Icons.Rounded.ErrorOutline,
+        tint = TeamSeatDangerRed,
+        tagText = "مرفوض ✕",
+        border = TeamSeatCardBorderWarm
+    )
+    NotificationType.ADMIN_BROADCAST -> NotificationVisual(
+        icon = Icons.Rounded.Campaign,
+        tint = TeamSeatWarmOrange,
+        tagText = "إدارة التطبيق",
+        border = TeamSeatCardBorderWarm
+    )
+}
 
 @Preview(showBackground = true, showSystemUi = true)
 @Composable

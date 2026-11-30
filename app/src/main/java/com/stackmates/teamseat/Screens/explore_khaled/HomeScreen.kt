@@ -26,7 +26,9 @@ import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Home
@@ -35,7 +37,10 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +62,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stackmates.teamseat.core.data.MockDataProvider
+import com.stackmates.teamseat.core.model.Seat
 import com.stackmates.teamseat.core.model.SeatStatus
 import com.stackmates.teamseat.core.model.Team
 import com.stackmates.teamseat.core.model.User
@@ -74,6 +80,7 @@ import com.stackmates.teamseat.ui.components.TeamSeatScreenContainer
 import com.stackmates.teamseat.ui.components.TeamSeatSoftTealPill
 import com.stackmates.teamseat.ui.components.TeamSeatSurfaceColor
 import com.stackmates.teamseat.ui.components.TeamSeatTitleDark
+import com.stackmates.teamseat.ui.components.TeamSeatWarmOrange
 import com.stackmates.teamseat.ui.components.UserAvatarContent
 import com.stackmates.teamseat.ui.components.bounceClick
 
@@ -111,12 +118,17 @@ fun HomeScreen(
     onMyTeamClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onChatClick: () -> Unit = {},
+    onRefresh: () -> Unit = {},
+    leaderPendingSeats: List<Seat> = emptyList(),
+    onReviewLeaderRequestsClick: (teamId: String) -> Unit = {},
     hasUnreadChat: Boolean = false,
     unreadNotificationsCount: Int? = null,
     showBottomBar: Boolean = true
 ) {
     var selectedFilter by remember { mutableStateOf("الكل") }
     var selectedNavIndex by remember { mutableIntStateOf(0) }
+    var isRefreshing by remember { mutableStateOf(false) }
+    val refreshScope = rememberCoroutineScope()
 
     val unreadNotifCount = unreadNotificationsCount ?: 0
     val currentTeamName = remember(teams, currentUser) {
@@ -248,16 +260,29 @@ fun HomeScreen(
             }
         }
     ) { innerPadding ->
-        LazyColumn(
+        @OptIn(ExperimentalMaterial3Api::class)
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                refreshScope.launch {
+                    isRefreshing = true
+                    onRefresh()
+                    delay(700L)
+                    isRefreshing = false
+                }
+            },
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = innerPadding.calculateTopPadding()),
-            contentPadding = PaddingValues(
-                top = 8.dp,
-                bottom = 84.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(top = innerPadding.calculateTopPadding())
         ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    top = 8.dp,
+                    bottom = 84.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
                     // 1. شريط البحث
                     item {
                         Box(modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -318,6 +343,62 @@ fun HomeScreen(
                         }
                     }
 
+                    if (leaderPendingSeats.isNotEmpty()) {
+                        item {
+                            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                TeamSeatCard(
+                                    isWarmHighlight = true,
+                                    contentPadding = 14.dp,
+                                    onClick = {
+                                        onReviewLeaderRequestsClick(leaderPendingSeats.first().teamId)
+                                    }
+                                ) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(
+                                                text = "طلبات انضمام لفريقك (${leaderPendingSeats.size})",
+                                                fontFamily = TajawalFontFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                color = TeamSeatWarmOrange,
+                                                fontSize = 14.5.sp
+                                            )
+                                            Surface(
+                                                color = TeamSeatWarmOrange,
+                                                shape = RoundedCornerShape(50)
+                                            ) {
+                                                Text(
+                                                    text = "مراجعة الآن",
+                                                    fontFamily = TajawalFontFamily,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.White,
+                                                    fontSize = 11.sp,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                        }
+                                        leaderPendingSeats.take(3).forEach { pendingSeat ->
+                                            val teamTitle = teams.firstOrNull { it.teamId == pendingSeat.teamId }?.projectName
+                                                ?: "فريقك"
+                                            Text(
+                                                text = "• ${pendingSeat.applicantName ?: "طالب"} (${pendingSeat.roleRequired}) — $teamTitle",
+                                                fontFamily = TajawalFontFamily,
+                                                fontWeight = FontWeight.Medium,
+                                                color = TextTitleDark,
+                                                fontSize = 12.5.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // 4. عنوان القسم: مشاريع مقترحة ليك
                     item {
                         Row(
@@ -372,7 +453,7 @@ fun HomeScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(16.dp))
-                                        .background(Color.White)
+                                        .background(TeamSeatSurfaceColor)
                                         .border(1.2.dp, StatCardBorderColor, RoundedCornerShape(16.dp))
                                         .padding(28.dp),
                                     contentAlignment = Alignment.Center
@@ -402,6 +483,7 @@ fun HomeScreen(
                 }
             }
         }
+    }
 
 /**
  * 1. الشريط العلوي (Top Header Row)
@@ -760,7 +842,7 @@ private fun QuickStatCard(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(Color.White)
+            .background(TeamSeatSurfaceColor)
             .border(1.dp, StatCardBorderColor, RoundedCornerShape(16.dp))
             .bounceClick(onClick = onClick)
     ) {
@@ -779,7 +861,7 @@ private fun QuickStatCard(
                     lineTo(0f, h)
                     close()
                 }
-                drawPath(path = innerWave, color = Color(0xFFE8F5F4))
+                drawPath(path = innerWave, color = SoftTealPill)
             }
         }
 
@@ -875,7 +957,7 @@ private fun RecommendedProjectCard(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color.White)
+                        .background(TeamSeatSurfaceColor)
                         .border(1.dp, ProjectCardBorder.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 8.dp, vertical = 3.dp)
                 ) {
@@ -967,7 +1049,7 @@ private fun RecommendedProjectCard(
                             .height(5.dp)
                             .clip(RoundedCornerShape(3.dp)),
                         color = TealPrimary,
-                        trackColor = Color.White
+                        trackColor = SoftTealPill
                     )
 
                     Text(
@@ -1007,7 +1089,11 @@ private fun RecommendedProjectCard(
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            text = if (team.isLocked) "مكتمل" else "متاح $availableSeats مقاعد",
+                            text = when {
+                                team.isCompleted -> "تم تنفيذه ✓"
+                                team.isLocked -> "مكتمل"
+                                else -> "متاح $availableSeats مقاعد"
+                            },
                             fontFamily = TajawalFontFamily,
                             fontWeight = FontWeight.Bold,
                             color = TealPrimary,
@@ -1071,7 +1157,7 @@ private fun HomeBottomNavigationBar(
             color = Color(0xFFE5ECEC)
         )
         NavigationBar(
-            containerColor = Color.White,
+            containerColor = TeamSeatSurfaceColor,
             tonalElevation = 0.dp
         ) {
         navItems.forEachIndexed { index, (title, icon) ->

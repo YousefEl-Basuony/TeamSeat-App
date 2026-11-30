@@ -22,20 +22,25 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -49,10 +54,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.stackmates.teamseat.core.model.AdminBroadcast
 import com.stackmates.teamseat.core.model.Team
 import com.stackmates.teamseat.core.model.User
 import com.stackmates.teamseat.core.theme.TajawalFontFamily
@@ -63,6 +70,7 @@ import com.stackmates.teamseat.ui.components.TeamSeatDangerRed
 import com.stackmates.teamseat.ui.components.TeamSeatPrimaryTeal
 import com.stackmates.teamseat.ui.components.TeamSeatScreenContainer
 import com.stackmates.teamseat.ui.components.TeamSeatSoftTealPill
+import com.stackmates.teamseat.ui.components.TeamSeatSurfaceColor
 import com.stackmates.teamseat.ui.components.TeamSeatTitleDark
 import com.stackmates.teamseat.ui.components.TeamSeatWarmOrange
 import com.stackmates.teamseat.ui.components.bounceClick
@@ -73,16 +81,22 @@ fun SuperAdminScreen(
     adminEmail: String,
     users: List<User>,
     teams: List<Team>,
+    broadcasts: List<AdminBroadcast> = emptyList(),
     onToggleBanUser: (uid: String, banned: Boolean) -> Unit,
     onToggleAdminUser: (uid: String, isAdmin: Boolean) -> Unit = { _, _ -> },
     onDeleteUser: (uid: String) -> Unit,
     onToggleLockTeam: (teamId: String, locked: Boolean) -> Unit,
     onDeleteTeam: (teamId: String) -> Unit,
+    onSendBroadcast: (title: String, message: String, onFinished: (Result<Int>) -> Unit) -> Unit = { _, _, cb -> cb(Result.success(0)) },
     onBackClick: () -> Unit
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Users, 1 = Teams
+    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Users, 1 = Teams, 2 = Broadcast
     var userToDelete by remember { mutableStateOf<User?>(null) }
     var teamToDelete by remember { mutableStateOf<Team?>(null) }
+    var broadcastTitle by remember { mutableStateOf("") }
+    var broadcastMessage by remember { mutableStateOf("") }
+    var isSendingBroadcast by remember { mutableStateOf(false) }
+    var broadcastFeedback by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
 
     TeamSeatScreenContainer(
         topBar = {
@@ -171,7 +185,7 @@ fun SuperAdminScreen(
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     AdminTabButton(
                         title = "المستخدمون (${users.size})",
@@ -184,6 +198,12 @@ fun SuperAdminScreen(
                         selected = selectedTab == 1,
                         modifier = Modifier.weight(1f),
                         onClick = { selectedTab = 1 }
+                    )
+                    AdminTabButton(
+                        title = "بث للكل (${broadcasts.size})",
+                        selected = selectedTab == 2,
+                        modifier = Modifier.weight(1f),
+                        onClick = { selectedTab = 2 }
                     )
                 }
             }
@@ -336,7 +356,7 @@ fun SuperAdminScreen(
                         }
                     }
                 }
-            } else {
+            } else if (selectedTab == 1) {
                 items(teams, key = { it.teamId }) { t ->
                     TeamSeatCard(isWarmHighlight = t.isLocked, contentPadding = 14.dp) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -438,6 +458,208 @@ fun SuperAdminScreen(
                         }
                     }
                 }
+            } else {
+                item {
+                    TeamSeatCard(isWarmHighlight = true, contentPadding = 16.dp) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(TeamSeatSurfaceColor)
+                                        .border(1.dp, TeamSeatWarmOrange, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Campaign,
+                                        contentDescription = null,
+                                        tint = TeamSeatWarmOrange
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "إرسال رسالة جماعية لكل المستخدمين",
+                                        fontFamily = TajawalFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TeamSeatTitleDark,
+                                        fontSize = 14.5.sp
+                                    )
+                                    Text(
+                                        text = "توصل فوراً للتطبيقات المفتوحة وبالخلفية داخل شاشة الإشعارات، وللموبايلات المقفولة عبر المزامنة الخلفية.",
+                                        fontFamily = TajawalFontFamily,
+                                        color = TeamSeatBodyMuted,
+                                        fontSize = 11.5.sp,
+                                        lineHeight = 16.sp
+                                    )
+                                }
+                            }
+
+                            OutlinedTextField(
+                                value = broadcastTitle,
+                                onValueChange = {
+                                    broadcastTitle = it
+                                    broadcastFeedback = null
+                                },
+                                label = { Text("عنوان الإشعار", fontFamily = TajawalFontFamily) },
+                                placeholder = { Text("مثلاً: تنبيه هام من إدارة TeamSeat", fontFamily = TajawalFontFamily) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                textStyle = TextStyle(fontFamily = TajawalFontFamily, color = TeamSeatTitleDark, fontSize = 14.sp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = TeamSeatSurfaceColor,
+                                    unfocusedContainerColor = TeamSeatSurfaceColor,
+                                    focusedBorderColor = TeamSeatPrimaryTeal,
+                                    unfocusedBorderColor = TeamSeatCardBorderTeal
+                                )
+                            )
+
+                            OutlinedTextField(
+                                value = broadcastMessage,
+                                onValueChange = {
+                                    broadcastMessage = it
+                                    broadcastFeedback = null
+                                },
+                                label = { Text("نص الرسالة", fontFamily = TajawalFontFamily) },
+                                placeholder = { Text("اكتب الرسالة اللي عاوز توصل لكل الناس...", fontFamily = TajawalFontFamily) },
+                                minLines = 3,
+                                maxLines = 5,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                textStyle = TextStyle(fontFamily = TajawalFontFamily, color = TeamSeatTitleDark, fontSize = 14.sp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = TeamSeatSurfaceColor,
+                                    unfocusedContainerColor = TeamSeatSurfaceColor,
+                                    focusedBorderColor = TeamSeatPrimaryTeal,
+                                    unfocusedBorderColor = TeamSeatCardBorderTeal
+                                )
+                            )
+
+                            val feedback = broadcastFeedback
+                            if (feedback != null) {
+                                Text(
+                                    text = feedback.second,
+                                    fontFamily = TajawalFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (feedback.first) TeamSeatPrimaryTeal else TeamSeatDangerRed,
+                                    fontSize = 12.5.sp
+                                )
+                            }
+
+                            Button(
+                                onClick = {
+                                    if (!isSendingBroadcast && broadcastTitle.isNotBlank() && broadcastMessage.isNotBlank()) {
+                                        isSendingBroadcast = true
+                                        onSendBroadcast(broadcastTitle, broadcastMessage) { result ->
+                                            isSendingBroadcast = false
+                                            result.onSuccess { count ->
+                                                broadcastTitle = ""
+                                                broadcastMessage = ""
+                                                broadcastFeedback = true to "تم إرسال الرسالة بنجاح إلى $count مستخدم ✓"
+                                            }.onFailure { err ->
+                                                broadcastFeedback = false to (err.localizedMessage ?: "تعذر إرسال الرسالة")
+                                            }
+                                        }
+                                    }
+                                },
+                                enabled = !isSendingBroadcast && broadcastTitle.isNotBlank() && broadcastMessage.isNotBlank(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(46.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = TeamSeatPrimaryTeal)
+                            ) {
+                                if (isSendingBroadcast) {
+                                    CircularProgressIndicator(
+                                        color = Color.White,
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Send,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.size(8.dp))
+                                Text(
+                                    text = if (isSendingBroadcast) "جاري الإرسال..." else "إرسال للكل الآن",
+                                    fontFamily = TajawalFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    fontSize = 14.sp
+                                )
+                            }
+
+                            Text(
+                                text = "تلميح: لو التطبيق مقفول تماماً عند المستخدم وتريد إشعاراً لحظياً بالثانية عبر FCM، أرسل حملة من Firebase Console على Topic: all_users",
+                                fontFamily = TajawalFontFamily,
+                                color = TeamSeatBodyMuted,
+                                fontSize = 11.sp,
+                                lineHeight = 16.sp
+                            )
+                        }
+                    }
+                }
+
+                if (broadcasts.isNotEmpty()) {
+                    item {
+                        Text(
+                            text = "سجل الرسائل الجماعية السابقة (${broadcasts.size})",
+                            fontFamily = TajawalFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            color = TeamSeatTitleDark,
+                            fontSize = 13.5.sp,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+                    }
+                    items(broadcasts, key = { it.id }) { b ->
+                        TeamSeatCard(contentPadding = 14.dp) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = b.title,
+                                        fontFamily = TajawalFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TeamSeatTitleDark,
+                                        fontSize = 14.sp,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = b.timeAgo,
+                                        fontFamily = TajawalFontFamily,
+                                        color = TeamSeatBodyMuted,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                                Text(
+                                    text = b.message,
+                                    fontFamily = TajawalFontFamily,
+                                    color = TeamSeatBodyMuted,
+                                    fontSize = 12.5.sp,
+                                    lineHeight = 18.sp
+                                )
+                                Text(
+                                    text = "وصل إلى ${b.recipientCount} مستخدم",
+                                    fontFamily = TajawalFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = TeamSeatPrimaryTeal,
+                                    fontSize = 11.5.sp
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -526,7 +748,7 @@ private fun AdminTabButton(
         modifier = modifier
             .height(42.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) TeamSeatPrimaryTeal else Color.White)
+            .background(if (selected) TeamSeatPrimaryTeal else TeamSeatSurfaceColor)
             .border(
                 1.dp,
                 if (selected) TeamSeatPrimaryTeal else TeamSeatCardBorderTeal,
@@ -539,7 +761,9 @@ private fun AdminTabButton(
             text = title,
             fontFamily = TajawalFontFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
+            fontSize = 11.5.sp,
+            maxLines = 1,
+            softWrap = false,
             color = if (selected) Color.White else TeamSeatTitleDark
         )
     }

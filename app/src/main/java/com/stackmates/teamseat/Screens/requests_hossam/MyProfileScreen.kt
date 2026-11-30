@@ -993,7 +993,7 @@ fun MyProfileScreen(
     if (showAccountSwitcherSheet) {
         ModalBottomSheet(
             onDismissRequest = { showAccountSwitcherSheet = false },
-            containerColor = TeamSeatBgOffWhite,
+            containerColor = TeamSeatSurfaceColor,
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
         ) {
             Column(
@@ -1019,7 +1019,8 @@ fun MyProfileScreen(
                             name = user.name.ifBlank { "الحساب الحالي" },
                             email = user.email.ifBlank { selectedRole },
                             roleTag = selectedRole,
-                            avatarEmoji = user.avatarEmoji.ifBlank { "👩‍💻" }
+                            avatarEmoji = user.avatarEmoji.ifBlank { "👩‍💻" },
+                            photoBase64 = user.photoBase64
                         )
                     )
                 }
@@ -1032,7 +1033,20 @@ fun MyProfileScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(text = account.avatarEmoji.ifBlank { "👩‍💻" }, fontSize = 24.sp)
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(TeamSeatSoftTealPill)
+                                    .border(1.dp, TeamSeatCardBorderTeal, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                UserAvatarContent(
+                                    avatarEmoji = account.avatarEmoji,
+                                    photoBase64 = account.photoBase64,
+                                    emojiFontSizeSp = 22f
+                                )
+                            }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = account.name.ifBlank { "حساب محفوظ" },

@@ -1,10 +1,11 @@
 package com.stackmates.teamseat.core.model
 
 enum class NotificationType {
-    ACCEPTED,   // تم القبول في مقعد التيم ✅
-    REJECTED,   // تم رفض الطلب ❌
-    NEW_REQUEST,// طلب حجز جديد ورد للقائد 📩
-    TEAM_LOCKED // تم إغلاق التيم واعتماده 🔒
+    ACCEPTED,       // تم القبول في مقعد التيم ✅
+    REJECTED,       // تم رفض الطلب ❌
+    NEW_REQUEST,    // طلب حجز جديد ورد للقائد 📩
+    TEAM_LOCKED,    // تم إغلاق التيم واعتماده 🔒
+    ADMIN_BROADCAST // إشعار جماعي من إدارة التطبيق 📢
 }
 
 data class NotificationItem(
@@ -14,7 +15,18 @@ data class NotificationItem(
     val timeAgo: String,
     val type: NotificationType,
     val isRead: Boolean = false,
-    val teamId: String = ""
+    val teamId: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+data class AdminBroadcast(
+    val id: String = "",
+    val title: String = "",
+    val message: String = "",
+    val senderEmail: String = "",
+    val recipientCount: Int = 0,
+    val timeAgo: String = "الآن",
+    val createdAt: Long = System.currentTimeMillis()
 )
 
 data class CalendarEvent(

@@ -95,7 +95,7 @@ fun SearchAndFilterScreen(
                             .padding(start = 12.dp, end = 6.dp)
                             .size(40.dp)
                             .clip(CircleShape)
-                            .background(Color.White)
+                            .background(TeamSeatSurfaceColor)
                             .border(1.dp, TeamSeatCardBorderTeal, CircleShape)
                             .bounceClick(onClick = onBackClick),
                         contentAlignment = Alignment.Center
@@ -187,10 +187,12 @@ fun SearchAndFilterScreen(
                         color = TeamSeatTitleDark
                     ),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Color.White,
-                        unfocusedContainerColor = Color.White,
+                        focusedContainerColor = TeamSeatSurfaceColor,
+                        unfocusedContainerColor = TeamSeatSurfaceColor,
+                        focusedTextColor = TeamSeatTitleDark,
+                        unfocusedTextColor = TeamSeatTitleDark,
                         focusedBorderColor = TeamSeatPrimaryTeal,
-                        unfocusedBorderColor = Color(0xFFD9E6E6)
+                        unfocusedBorderColor = TeamSeatCardBorderTeal
                     ),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() })
@@ -398,7 +400,7 @@ private fun SearchTeamResultCard(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color.White)
+                        .background(TeamSeatSurfaceColor)
                         .border(1.dp, TeamSeatCardBorderTeal.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 8.dp, vertical = 3.dp)
                 ) {

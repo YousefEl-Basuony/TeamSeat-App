@@ -11,7 +11,8 @@ data class SavedAccount(
     val email: String,
     val roleTag: String,
     val avatarEmoji: String,
-    val savedPassword: String = ""
+    val savedPassword: String = "",
+    val photoBase64: String = ""
 )
 
 class SavedAccountManager(context: Context) {
@@ -31,7 +32,8 @@ class SavedAccountManager(context: Context) {
                             email = obj.optString("email"),
                             roleTag = obj.optString("roleTag"),
                             avatarEmoji = obj.optString("avatarEmoji", "👩‍💻"),
-                            savedPassword = obj.optString("savedPassword", "")
+                            savedPassword = obj.optString("savedPassword", ""),
+                            photoBase64 = obj.optString("photoBase64", "")
                         )
                     )
                 }
@@ -54,7 +56,8 @@ class SavedAccountManager(context: Context) {
                 email = user.email,
                 roleTag = user.roleTag,
                 avatarEmoji = user.avatarEmoji.ifBlank { "👩‍💻" },
-                savedPassword = effectivePassword
+                savedPassword = effectivePassword,
+                photoBase64 = user.photoBase64
             )
         )
         persistAccounts(current)
@@ -77,6 +80,7 @@ class SavedAccountManager(context: Context) {
                     put("roleTag", acc.roleTag)
                     put("avatarEmoji", acc.avatarEmoji)
                     put("savedPassword", acc.savedPassword)
+                    put("photoBase64", acc.photoBase64)
                 }
             )
         }
