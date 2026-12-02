@@ -1,5 +1,7 @@
 package com.stackmates.teamseat.Screens.admin_youssef
 
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -33,6 +35,7 @@ import com.stackmates.teamseat.core.model.SeatStatus
 import com.stackmates.teamseat.core.model.Team
 import com.stackmates.teamseat.core.theme.TajawalFontFamily
 import com.stackmates.teamseat.core.theme.TeamSeatTheme
+import com.stackmates.teamseat.core.utils.ExportedPdfResult
 import com.stackmates.teamseat.core.utils.PdfExporter
 import com.stackmates.teamseat.ui.components.*
 import java.io.File
@@ -61,29 +64,28 @@ fun TASheetPreviewScreen(
 ) {
     val context = LocalContext.current
     var isExporting by remember { mutableStateOf(false) }
-    var exportedFile by remember { mutableStateOf<File?>(null) }
+    var exportedResult by remember { mutableStateOf<ExportedPdfResult?>(null) }
     var showExportSuccessSheet by remember { mutableStateOf(false) }
 
-    val rosterMembers = remember {
-        listOf(
-            RosterMember("S1", "يوسف محمد البسيوني", "Team Leader & Backend (Firebase)", isLeader = true),
-            RosterMember("S2", "خالد محمد السعيد", "Android Developer (Kotlin / Compose)"),
-            RosterMember("S3", "حسام الجوهري", "Android Developer (UI & Navigation)"),
-            RosterMember("S4", "إسراء محمد أحمد أبو المعاطى", "UI/UX Designer"),
-            RosterMember("S5", "نها أحمد محمد رجب", "Frontend & State Management"),
-            RosterMember("S6", "آلاء عصام حامد عبدالقادر", "QA & Documentation")
-        )
+    val effectiveSeats = remember(seats) {
+        seats.ifEmpty { MockDataProvider.sampleSeats }
     }
 
-    val pdfSeats = remember(rosterMembers) {
-        rosterMembers.mapIndexed { index, m ->
-            Seat(
-                id = "seat_${index + 1}",
-                teamId = team.teamId,
-                seatNumber = index + 1,
-                roleRequired = m.roleEn,
-                status = SeatStatus.BOOKED,
-                applicantName = m.name
+    val rosterMembers = remember(effectiveSeats, team) {
+        effectiveSeats.map { s ->
+            val isLeaderSeat = s.seatNumber == 1 || s.applicantId == team.leaderId
+            val displayName = when {
+                isLeaderSeat -> s.applicantName?.takeIf { it.isNotBlank() } ?: team.leaderName
+                s.status == SeatStatus.BOOKED -> s.applicantName?.takeIf { it.isNotBlank() } ?: "عضو معتمد"
+                s.status == SeatStatus.PENDING -> "${s.applicantName ?: "طالب"} (قيد المراجعة)"
+                else -> "مقعد شاغر"
+            }
+            RosterMember(
+                seatNumber = "S${s.seatNumber}",
+                name = displayName,
+                roleEn = s.roleRequired.ifBlank { "Member" },
+                isLeader = isLeaderSeat,
+                isApproved = s.status == SeatStatus.BOOKED || isLeaderSeat
             )
         }
     }
@@ -107,7 +109,7 @@ fun TASheetPreviewScreen(
                             .padding(start = 12.dp)
                             .size(40.dp)
                             .clip(CircleShape)
-                            .background(Color.White)
+                            .background(TeamSeatSurfaceColor)
                             .border(1.dp, TeamSeatCardBorderTeal, CircleShape)
                             .bounceClick(onClick = onBackClick),
                         contentAlignment = Alignment.Center
@@ -154,9 +156,9 @@ fun TASheetPreviewScreen(
                             .background(com.stackmates.teamseat.ui.components.TeamSeatSurfaceColor)
                             .border(1.dp, TeamSeatCardBorderTeal, CircleShape)
                             .bounceClick {
-                                val result = PdfExporter.exportTeamSheetPdf(context, team, pdfSeats)
-                                result.onSuccess { file ->
-                                    exportedFile = file
+                                val result = PdfExporter.exportTeamSheetWithUri(context, team, effectiveSeats)
+                                result.onSuccess { res ->
+                                    exportedResult = res
                                     showExportSuccessSheet = true
                                     onExportPdfClick()
                                 }.onFailure { e ->
@@ -194,13 +196,13 @@ fun TASheetPreviewScreen(
                             .weight(1f)
                             .height(50.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(TeamSeatTitleDark)
+                            .background(Color(0xFF0F2A3D))
                             .bounceClick(enabled = !isExporting) {
                                 isExporting = true
-                                val result = PdfExporter.exportTeamSheetPdf(context, team, pdfSeats)
+                                val result = PdfExporter.exportTeamSheetWithUri(context, team, effectiveSeats)
                                 isExporting = false
-                                result.onSuccess { file ->
-                                    exportedFile = file
+                                result.onSuccess { res ->
+                                    exportedResult = res
                                     showExportSuccessSheet = true
                                     onExportPdfClick()
                                 }.onFailure { e ->
@@ -480,7 +482,8 @@ fun TASheetPreviewScreen(
         }
     }
 
-    if (showExportSuccessSheet && exportedFile != null) {
+    val exported = exportedResult
+    if (showExportSuccessSheet && exported != null) {
         ModalBottomSheet(
             onDismissRequest = { showExportSuccessSheet = false },
             containerColor = TeamSeatBgOffWhite,
@@ -501,31 +504,73 @@ fun TASheetPreviewScreen(
                     fontSize = 16.sp
                 )
                 Text(
-                    text = "تم حفظ ملف PDF الرسمي للفريق (${exportedFile?.name}) وأصبح جاهزاً للمراجعة والتسليم.",
+                    text = "تم حفظ الملف (${exported.fileName}) داخل مجلد Downloads/TeamSeat على موبايلك وأصبح جاهزاً للتسليم.",
                     fontFamily = TajawalFontFamily,
                     fontWeight = FontWeight.Normal,
                     color = TeamSeatBodyMuted,
                     fontSize = 13.sp,
                     lineHeight = 20.sp
                 )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(TeamSeatPrimaryTeal)
-                        .bounceClick { showExportSuccessSheet = false },
-                    contentAlignment = Alignment.Center
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = "حسناً",
-                        fontFamily = TajawalFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        maxLines = 1,
-                        softWrap = false
-                    )
+                    if (exported.contentUri != null) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(TeamSeatPrimaryTeal)
+                                .bounceClick {
+                                    showExportSuccessSheet = false
+                                    runCatching {
+                                        val openIntent = Intent(Intent.ACTION_VIEW).apply {
+                                            setDataAndType(exported.contentUri, "application/pdf")
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        context.startActivity(Intent.createChooser(openIntent, "فتح كشف PDF"))
+                                    }.onFailure {
+                                        Toast.makeText(
+                                            context,
+                                            "الملف محفوظ في Downloads/TeamSeat",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "فتح الملف",
+                                fontFamily = TajawalFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(TeamSeatSurfaceColor)
+                            .border(1.dp, TeamSeatCardBorderTeal, RoundedCornerShape(12.dp))
+                            .bounceClick { showExportSuccessSheet = false },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "حسناً",
+                            fontFamily = TajawalFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TeamSeatTitleDark,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
             }

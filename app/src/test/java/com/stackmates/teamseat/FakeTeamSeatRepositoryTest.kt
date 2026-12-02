@@ -148,5 +148,14 @@ class FakeTeamSeatRepositoryTest {
                 it.type == NotificationType.ADMIN_BROADCAST && it.title == "تنبيه هام"
             }
         )
+
+        val broadcastId = broadcasts.first().id
+        assertTrue(repo.deleteAdminBroadcast(broadcastId).isSuccess)
+        assertTrue(repo.observeAdminBroadcasts().first().isEmpty())
+
+        assertTrue(repo.sendAdminBroadcast("تحديث 2", "تفاصيل", "admin@teamseat.app").isSuccess)
+        assertTrue(repo.clearAllAdminBroadcasts().isSuccess)
+        assertTrue(repo.observeAdminBroadcasts().first().isEmpty())
+        assertTrue(repo.observeUserNotifications("user_1").first().none { it.type == NotificationType.ADMIN_BROADCAST })
     }
 }

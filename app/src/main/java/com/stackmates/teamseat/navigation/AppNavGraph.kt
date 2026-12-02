@@ -234,28 +234,12 @@ fun AppNavGraph(
         // 💻 1. شاشات يوسف (Admin, TA Sheet, Lock & Demo Control)
         // =====================================================================
         composable(ScreenRoutes.TA_SHEET_PREVIEW) {
-            val context = LocalContext.current
             TASheetPreviewScreen(
                 team = selectedTeam,
                 seats = seats,
                 isLeader = selectedTeam.leaderId == currentUser?.uid,
                 onLockTeamClick = { navController.navigate(ScreenRoutes.LOCK_TEAM) },
-                onExportPdfClick = {
-                    val result = PdfExporter.exportTeamSheetPdf(context, selectedTeam, seats)
-                    result.onSuccess { file ->
-                        Toast.makeText(
-                            context,
-                            "تم تصدير الكشف بنجاح: ${file.name}",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }.onFailure {
-                        Toast.makeText(
-                            context,
-                            "تعذر تصدير الكشف: ${it.localizedMessage}",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
-                },
+                onExportPdfClick = { },
                 onBackClick = { navController.popBackStack() }
             )
         }
@@ -265,6 +249,16 @@ fun AppNavGraph(
                 onConfirmLock = {
                     scope.launch {
                         teamRepository.lockTeam(selectedTeam.teamId)
+                        PdfExporter.exportTeamSheetWithUri(
+                            appContext,
+                            selectedTeam.copy(isLocked = true),
+                            seats
+                        )
+                        Toast.makeText(
+                            appContext,
+                            "تم اعتماد وقفل التيم وحفظ كشف PDF في التنزيلات ✓",
+                            Toast.LENGTH_LONG
+                        ).show()
                         navController.popBackStack()
                     }
                 },
@@ -350,6 +344,25 @@ fun AppNavGraph(
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
+                    }
+                },
+                onDeleteBroadcast = { broadcastId ->
+                    scope.launch {
+                        teamRepository.deleteAdminBroadcast(broadcastId)
+                        Toast.makeText(appContext, "تم حذف الرسالة", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onClearBroadcasts = {
+                    scope.launch {
+                        teamRepository.clearAllAdminBroadcasts()
+                        Toast.makeText(appContext, "تم حذف كل الرسائل الجماعية", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onRefreshData = { onFinished ->
+                    scope.launch {
+                        teamRepository.refreshAdminData()
+                        onFinished()
+                        Toast.makeText(appContext, "تم تحديث البيانات من Firebase", Toast.LENGTH_SHORT).show()
                     }
                 },
                 onBackClick = { navController.popBackStack() }
@@ -896,11 +909,12 @@ fun AppNavGraph(
         // 💺 5. شاشات إسراء (Seat Map Engine & Creation Flow)
         // =====================================================================
         composable(ScreenRoutes.SEAT_MAP) {
+            val activeUid = currentUser?.uid ?: FirebaseAuth.getInstance().currentUser?.uid
             InteractiveSeatMapScreen(
                 team = selectedTeam,
                 seats = seats,
-                isCurrentUserLeader = currentUser?.uid == selectedTeam.leaderId || currentUser?.isLeader == true,
-                canViewMemberNames = selectedTeam.leaderId == currentUser?.uid ||
+                isCurrentUserLeader = activeUid == selectedTeam.leaderId,
+                canViewMemberNames = selectedTeam.leaderId == activeUid ||
                     myTeams.any { it.teamId == selectedTeam.teamId },
                 onSeatClick = { clickedSeatLabel ->
                     val targetSeat = seats.firstOrNull {
@@ -948,12 +962,17 @@ fun AppNavGraph(
                 onBack = { navController.popBackStack() },
                 onPublish = { roles ->
                     scope.launch {
+                        val fbUser = FirebaseAuth.getInstance().currentUser
+                        val activeLeaderId = currentUser?.uid ?: fbUser?.uid.orEmpty()
+                        val activeLeaderName = currentUser?.name?.takeIf { it.isNotBlank() }
+                            ?: fbUser?.displayName?.takeIf { it.isNotBlank() }
+                            ?: "قائد الفريق"
                         val result = teamRepository.createTeam(
                             projectName = draftTeamName,
                             category = draftTeamCourse,
                             description = draftTeamDesc,
-                            leaderId = currentUser?.uid ?: "user_leader",
-                            leaderName = currentUser?.name ?: "قائد الفريق",
+                            leaderId = activeLeaderId,
+                            leaderName = activeLeaderName,
                             seatRoles = roles,
                             supervisorDoctor = draftTeamDoctor,
                             teachingAssistant = draftTeamTA,
@@ -982,10 +1001,16 @@ fun AppNavGraph(
             SeatBookingBottomSheetContent(
                 onConfirmBookingClick = { note ->
                     scope.launch {
+                        val fbUser = FirebaseAuth.getInstance().currentUser
+                        val activeStudentId = currentUser?.uid ?: fbUser?.uid.orEmpty()
+                        val activeStudentName = currentUser?.name?.takeIf { it.isNotBlank() }
+                            ?: fbUser?.displayName?.takeIf { it.isNotBlank() }
+                            ?: fbUser?.email?.substringBefore("@")
+                            ?: "طالب"
                         val result = teamRepository.requestSeatBooking(
                             seatId = selectedSeatId,
-                            studentId = currentUser?.uid ?: "user_sara",
-                            studentName = currentUser?.name ?: "سارة",
+                            studentId = activeStudentId,
+                            studentName = activeStudentName,
                             note = note
                         )
                         result.onFailure { err ->
@@ -1065,16 +1090,21 @@ fun AppNavGraph(
                     teamRepository.markTeamMessagesRead(activeTeam.teamId, uid)
                 }
             }
+            val fbUser = FirebaseAuth.getInstance().currentUser
+            val activeSenderId = currentUser?.uid ?: fbUser?.uid.orEmpty()
+            val activeSenderName = currentUser?.name?.takeIf { it.isNotBlank() }
+                ?: fbUser?.displayName?.takeIf { it.isNotBlank() }
+                ?: "عضو"
             TeamGroupChatScreen(
                 team = activeTeam,
                 liveMessages = liveMessages,
-                currentUserId = currentUser?.uid.orEmpty(),
+                currentUserId = activeSenderId,
                 onSendMessageClick = { messageText ->
                     scope.launch {
                         teamRepository.sendTeamMessage(
                             teamId = activeTeam.teamId,
-                            senderId = currentUser?.uid ?: "user_anon",
-                            senderName = currentUser?.name ?: "عضو",
+                            senderId = activeSenderId,
+                            senderName = activeSenderName,
                             text = messageText,
                             senderAvatarEmoji = currentUser?.avatarEmoji ?: "👩‍💻",
                             senderPhotoBase64 = currentUser?.photoBase64 ?: ""
@@ -1085,8 +1115,8 @@ fun AppNavGraph(
                     scope.launch {
                         teamRepository.sendTeamMessage(
                             teamId = activeTeam.teamId,
-                            senderId = currentUser?.uid ?: "user_anon",
-                            senderName = currentUser?.name ?: "عضو",
+                            senderId = activeSenderId,
+                            senderName = activeSenderName,
                             text = "🎤 رسالة صوتية",
                             senderAvatarEmoji = currentUser?.avatarEmoji ?: "👩‍💻",
                             senderPhotoBase64 = currentUser?.photoBase64 ?: "",
@@ -1100,23 +1130,35 @@ fun AppNavGraph(
         }
 
         composable(ScreenRoutes.TEAM_CALENDAR) {
-            val activeTeam = teams.firstOrNull { it.teamId == currentUser?.currentTeamId }
+            val activeTeam = myTeam
+                ?: teams.firstOrNull { it.teamId == selectedTeamId }
+                ?: teams.firstOrNull { it.teamId == currentUser?.currentTeamId }
                 ?: teams.firstOrNull()
                 ?: MockDataProvider.sampleTeam
             val liveEvents by teamRepository.observeTeamEvents(activeTeam.teamId)
-                .collectAsState(initial = MockDataProvider.sampleCalendarEvents)
+                .collectAsState(initial = emptyList())
             TeamCalendarScreen(
                 events = liveEvents,
-                onAddEventClick = { title, date, time ->
+                onAddEventClick = { title, date, time, type ->
                     scope.launch {
-                        teamRepository.addTeamEvent(
+                        val result = teamRepository.addTeamEvent(
                             teamId = activeTeam.teamId,
                             title = title,
                             date = date,
                             time = time,
+                            type = type,
                             addedByName = currentUser?.name?.ifBlank { "أحد أعضاء التيم" } ?: "أحد أعضاء التيم",
                             addedByUid = currentUser?.uid.orEmpty()
                         )
+                        result.onSuccess {
+                            Toast.makeText(appContext, "تم حفظ الموعد بنجاح ✓", Toast.LENGTH_SHORT).show()
+                        }.onFailure { err ->
+                            Toast.makeText(
+                                appContext,
+                                err.localizedMessage ?: "تعذر حفظ الموعد",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
                     }
                 },
                 onBackClick = { navController.popBackStack() }

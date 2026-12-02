@@ -90,6 +90,9 @@ interface TeamSeatRepository {
     suspend fun setTeamLocked(teamId: String, locked: Boolean): Result<Unit>
     fun observeAdminBroadcasts(): Flow<List<AdminBroadcast>>
     suspend fun sendAdminBroadcast(title: String, message: String, senderEmail: String): Result<Int>
+    suspend fun deleteAdminBroadcast(broadcastId: String): Result<Unit>
+    suspend fun clearAllAdminBroadcasts(): Result<Unit>
+    suspend fun refreshAdminData(): Result<Unit>
     suspend fun saveFcmToken(uid: String, token: String): Result<Unit>
 }
 
@@ -414,6 +417,27 @@ class FakeTeamSeatRepository : TeamSeatRepository {
         ) + _notifications.value
         return Result.success(2)
     }
+
+    override suspend fun deleteAdminBroadcast(broadcastId: String): Result<Unit> {
+        val target = _broadcasts.value.firstOrNull { it.id == broadcastId }
+        _broadcasts.value = _broadcasts.value.filterNot { it.id == broadcastId }
+        if (target != null) {
+            _notifications.value = _notifications.value.filterNot {
+                it.type == NotificationType.ADMIN_BROADCAST && it.createdAt == target.createdAt
+            }
+        }
+        return Result.success(Unit)
+    }
+
+    override suspend fun clearAllAdminBroadcasts(): Result<Unit> {
+        _broadcasts.value = emptyList()
+        _notifications.value = _notifications.value.filterNot {
+            it.type == NotificationType.ADMIN_BROADCAST
+        }
+        return Result.success(Unit)
+    }
+
+    override suspend fun refreshAdminData(): Result<Unit> = Result.success(Unit)
 
     override suspend fun saveFcmToken(uid: String, token: String): Result<Unit> = Result.success(Unit)
 }

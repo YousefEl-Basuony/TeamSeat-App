@@ -48,7 +48,8 @@ class FirebaseAuthRepository(
 
     private fun startObservingUserProfile(uid: String) {
         userProfileListener?.remove()
-        userProfileListener = usersCollection.document(uid).addSnapshotListener { doc, _ ->
+        userProfileListener = usersCollection.document(uid).addSnapshotListener { doc, error ->
+            if (error != null) return@addSnapshotListener
             if (doc != null && doc.exists()) {
                 val user = doc.toUser(uid)
                 if (user.isBanned) {
@@ -56,6 +57,23 @@ class FirebaseAuthRepository(
                     _currentUser.value = null
                 } else {
                     _currentUser.value = user
+                }
+            } else {
+                val fbUser = auth.currentUser
+                if (fbUser != null && fbUser.uid == uid) {
+                    val synced = User(
+                        uid = uid,
+                        name = fbUser.displayName?.takeIf { it.isNotBlank() }
+                            ?: fbUser.email?.substringBefore("@")
+                            ?: "طالب",
+                        studentId = "",
+                        email = fbUser.email.orEmpty(),
+                        roleTag = "Developer"
+                    )
+                    _currentUser.value = synced
+                    scope.launch {
+                        runCatching { saveUserProfile(synced) }
+                    }
                 }
             }
         }
@@ -71,11 +89,15 @@ class FirebaseAuthRepository(
             val resolvedEmail = if (trimmedInput.contains("@")) {
                 trimmedInput
             } else {
-                val query = usersCollection
-                    .whereEqualTo("studentId", trimmedInput)
-                    .limit(1)
-                    .get()
-                    .await()
+                val query = runCatching {
+                    usersCollection
+                        .whereEqualTo("studentId", trimmedInput)
+                        .limit(1)
+                        .get()
+                        .await()
+                }.getOrElse {
+                    throw IllegalArgumentException("من فضلك سجل الدخول بالبريد الإلكتروني أو حساب Google")
+                }
                 query.documents.firstOrNull()?.getString("email")
                     ?: throw IllegalArgumentException("لم يتم العثور على حساب بهذا الرقم الجامعي")
             }

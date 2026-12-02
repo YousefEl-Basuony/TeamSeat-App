@@ -92,28 +92,64 @@ import com.stackmates.teamseat.ui.components.TeamSeatTitleDark
 import com.stackmates.teamseat.ui.components.TeamSeatWarmOrange
 import com.stackmates.teamseat.ui.components.bounceClick
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+
+private data class CalendarDayItem(
+    val dayNumber: String,
+    val dayName: String,
+    val monthYearLabel: String,
+    val fullDateFormatted: String,
+    val millis: Long
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TeamCalendarScreen(
     events: List<CalendarEvent> = MockDataProvider.sampleCalendarEvents,
-    onAddEventClick: (title: String, date: String, time: String) -> Unit = { _, _, _ -> },
+    onAddEventClick: (title: String, date: String, time: String, type: String) -> Unit = { _, _, _, _ -> },
     onBackClick: () -> Unit = {}
 ) {
     var showAddSheet by remember { mutableStateOf(false) }
-    var selectedDayIndex by remember { mutableIntStateOf(5) }
+    var selectedDayIndex by remember { mutableIntStateOf(0) } // 0 = All, 1..14 = Today + 13 days
     val localEvents = remember(events) { mutableStateListOf(*events.toTypedArray()) }
 
-    val days = listOf(
-        "24" to "الثلاثاء",
-        "25" to "الأربعاء",
-        "26" to "الخميس",
-        "27" to "الجمعة",
-        "28" to "السبت",
-        "29" to "الأحد"
-    )
+    val upcomingDays = remember {
+        val arLocale = Locale("ar")
+        val dayNameFmt = SimpleDateFormat("EEEE", arLocale)
+        val dayNumFmt = SimpleDateFormat("d", Locale.ENGLISH)
+        val monthYearFmt = SimpleDateFormat("MMMM yyyy", arLocale)
+        val fullFmt = SimpleDateFormat("EEEE d MMMM", arLocale)
+        (0 until 14).map { offset ->
+            val cal = Calendar.getInstance().apply {
+                add(Calendar.DAY_OF_YEAR, offset)
+            }
+            val d = cal.time
+            CalendarDayItem(
+                dayNumber = dayNumFmt.format(d),
+                dayName = if (offset == 0) "اليوم" else dayNameFmt.format(d),
+                monthYearLabel = monthYearFmt.format(d),
+                fullDateFormatted = fullFmt.format(d),
+                millis = cal.timeInMillis
+            )
+        }
+    }
+
+    val selectedDayItem = if (selectedDayIndex in 1..upcomingDays.size) {
+        upcomingDays[selectedDayIndex - 1]
+    } else null
+
+    val filteredEvents = remember(localEvents.toList(), selectedDayItem) {
+        if (selectedDayItem == null) {
+            localEvents.toList()
+        } else {
+            localEvents.filter { ev ->
+                ev.date.contains(selectedDayItem.fullDateFormatted, ignoreCase = true) ||
+                    Regex("\\b${selectedDayItem.dayNumber}\\b").containsMatchIn(ev.date)
+            }
+        }
+    }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         TeamSeatScreenContainer(
@@ -174,13 +210,22 @@ fun TeamCalendarScreen(
                     .padding(innerPadding)
                     .padding(horizontal = 16.dp)
             ) {
-                // شريط الأيام الأفقي
+                Text(
+                    text = selectedDayItem?.monthYearLabel ?: upcomingDays.firstOrNull()?.monthYearLabel.orEmpty(),
+                    fontFamily = TajawalFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
+                    color = TeamSeatPrimaryTeal,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+                )
+
+                // شريط الأيام الأفقي (الكل + 14 يوم قادمين بأرقام الأيام الحقيقية)
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(vertical = 8.dp)
                 ) {
-                    itemsIndexed(days) { idx, (dayNum, dayName) ->
-                        val isSelected = idx == selectedDayIndex
+                    item {
+                        val isSelected = selectedDayIndex == 0
                         val pillShape = RoundedCornerShape(14.dp)
                         Column(
                             modifier = Modifier
@@ -192,12 +237,12 @@ fun TeamCalendarScreen(
                                     color = if (isSelected) TeamSeatPrimaryTeal else TeamSeatCardBorderTeal,
                                     shape = pillShape
                                 )
-                                .bounceClick { selectedDayIndex = idx }
+                                .bounceClick { selectedDayIndex = 0 }
                                 .padding(vertical = 10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = dayName,
+                                text = "عرض",
                                 fontFamily = TajawalFontFamily,
                                 fontSize = 11.sp,
                                 color = if (isSelected) TeamSeatSoftTealPill else TeamSeatBodyMuted,
@@ -206,19 +251,73 @@ fun TeamCalendarScreen(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = dayNum,
+                                text = "الكل",
+                                fontFamily = TajawalFontFamily,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) Color.White else TeamSeatTitleDark
+                            )
+                        }
+                    }
+
+                    itemsIndexed(upcomingDays) { idx, dayItem ->
+                        val chipIndex = idx + 1
+                        val isSelected = selectedDayIndex == chipIndex
+                        val hasEvents = localEvents.any { ev ->
+                            ev.date.contains(dayItem.fullDateFormatted, ignoreCase = true) ||
+                                Regex("\\b${dayItem.dayNumber}\\b").containsMatchIn(ev.date)
+                        }
+                        val pillShape = RoundedCornerShape(14.dp)
+                        Column(
+                            modifier = Modifier
+                                .width(68.dp)
+                                .clip(pillShape)
+                                .background(if (isSelected) TeamSeatPrimaryTeal else TeamSeatSurfaceColor)
+                                .border(
+                                    width = 1.5.dp,
+                                    color = if (isSelected) TeamSeatPrimaryTeal else TeamSeatCardBorderTeal,
+                                    shape = pillShape
+                                )
+                                .bounceClick { selectedDayIndex = chipIndex }
+                                .padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = dayItem.dayName,
+                                fontFamily = TajawalFontFamily,
+                                fontSize = 10.5.sp,
+                                color = if (isSelected) TeamSeatSoftTealPill else TeamSeatBodyMuted,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = dayItem.dayNumber,
                                 fontFamily = TajawalFontFamily,
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isSelected) Color.White else TeamSeatTitleDark
                             )
+                            if (hasEvents) {
+                                Spacer(modifier = Modifier.height(3.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(5.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (isSelected) Color.White else TeamSeatWarmOrange)
+                                )
+                            }
                         }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "المواعيد والمناقشات القادمة (${localEvents.size})",
+                    text = if (selectedDayItem != null) {
+                        "مواعيد ${selectedDayItem.fullDateFormatted} (${filteredEvents.size})"
+                    } else {
+                        "المواعيد والمناقشات القادمة (${filteredEvents.size})"
+                    },
                     fontFamily = TajawalFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
@@ -226,13 +325,42 @@ fun TeamCalendarScreen(
                 )
                 Spacer(modifier = Modifier.height(10.dp))
 
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(bottom = 96.dp)
-                ) {
-                    itemsIndexed(localEvents, key = { _, item -> item.id }) { index, event ->
-                        StaggeredAnimatedItem(index = index) {
-                            MilestoneCard(event = event)
+                if (filteredEvents.isEmpty()) {
+                    TeamSeatCard(contentPadding = 20.dp) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = if (selectedDayItem != null) "مفيش مواعيد مسجلة في اليوم ده" else "مفيش مواعيد مسجلة للفريق حالياً",
+                                fontFamily = TajawalFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.5.sp,
+                                color = TeamSeatTitleDark
+                            )
+                            Text(
+                                text = "اضغط على «إضافة موعد» لتحديد اجتماع أو تسليم جديد.",
+                                fontFamily = TajawalFontFamily,
+                                fontSize = 12.5.sp,
+                                color = TeamSeatBodyMuted
+                            )
+                            if (selectedDayItem != null) {
+                                TextButton(onClick = { selectedDayIndex = 0 }) {
+                                    Text("عرض كل المواعيد", fontFamily = TajawalFontFamily, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(bottom = 96.dp)
+                    ) {
+                        itemsIndexed(filteredEvents, key = { _, item -> item.id }) { index, event ->
+                            StaggeredAnimatedItem(index = index) {
+                                MilestoneCard(event = event)
+                            }
                         }
                     }
                 }
@@ -241,10 +369,11 @@ fun TeamCalendarScreen(
 
         if (showAddSheet) {
             AddMilestoneBottomSheet(
+                initialDateMillis = selectedDayItem?.millis ?: System.currentTimeMillis(),
                 onDismiss = { showAddSheet = false },
                 onAdd = { title, date, time, type ->
                     val newEvent = CalendarEvent(
-                        id = (localEvents.size + 1).toString(),
+                        id = "local_${System.currentTimeMillis()}",
                         teamId = MockDataProvider.sampleTeam.teamId,
                         title = title,
                         date = date,
@@ -252,7 +381,7 @@ fun TeamCalendarScreen(
                         type = type
                     )
                     localEvents.add(0, newEvent)
-                    onAddEventClick(title, date, time)
+                    onAddEventClick(title, date, time, type)
                     showAddSheet = false
                 }
             )
@@ -343,12 +472,13 @@ private fun MilestoneCard(event: CalendarEvent) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddMilestoneBottomSheet(
+    initialDateMillis: Long = System.currentTimeMillis(),
     onDismiss: () -> Unit,
     onAdd: (title: String, date: String, time: String, type: String) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var title by remember { mutableStateOf("") }
-    var selectedDateMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+    var selectedDateMillis by remember { mutableStateOf(initialDateMillis) }
     var selectedHour by remember { mutableIntStateOf(14) }
     var selectedMinute by remember { mutableIntStateOf(0) }
     var type by remember { mutableStateOf("ميتنج") }
@@ -577,13 +707,7 @@ private fun AddMilestoneBottomSheet(
                 }
             }
         ) {
-            AnimatedVisibility(
-                visible = true,
-                enter = fadeIn() + scaleIn(initialScale = 0.94f),
-                exit = fadeOut() + scaleOut(targetScale = 0.94f)
-            ) {
-                DatePicker(state = datePickerState)
-            }
+            DatePicker(state = datePickerState)
         }
     }
 
@@ -603,17 +727,11 @@ private fun AddMilestoneBottomSheet(
                 )
             },
             text = {
-                AnimatedVisibility(
-                    visible = true,
-                    enter = fadeIn() + scaleIn(initialScale = 0.92f),
-                    exit = fadeOut() + scaleOut(targetScale = 0.92f)
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        TimePicker(state = timePickerState)
-                    }
+                    TimePicker(state = timePickerState)
                 }
             },
             confirmButton = {

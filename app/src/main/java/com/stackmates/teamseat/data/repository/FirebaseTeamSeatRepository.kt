@@ -4,6 +4,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.Source
 import com.stackmates.teamseat.core.model.AdminBroadcast
 import com.stackmates.teamseat.core.model.CalendarEvent
 import com.stackmates.teamseat.core.model.NotificationItem
@@ -101,13 +102,14 @@ class FirebaseTeamSeatRepository(
         }
         val registration = seatsCollection
             .whereEqualTo("applicantId", userId)
-            .whereEqualTo("status", SeatStatus.BOOKED.name)
             .addSnapshotListener { snapshot, error ->
                 if (error != null || snapshot == null) {
                     trySend(emptyList())
                     return@addSnapshotListener
                 }
-                val seats = snapshot.documents.mapNotNull { it.toSeat() }
+                val seats = snapshot.documents
+                    .mapNotNull { it.toSeat() }
+                    .filter { it.status == SeatStatus.BOOKED }
                 trySend(seats)
             }
         awaitClose { registration.remove() }
@@ -121,14 +123,15 @@ class FirebaseTeamSeatRepository(
         }
         val registration = seatsCollection
             .whereEqualTo("applicantId", applicantId)
-            .whereEqualTo("status", SeatStatus.PENDING.name)
             .addSnapshotListener { snapshot, error ->
                 if (error != null || snapshot == null) {
                     trySend(emptyList())
                     return@addSnapshotListener
                 }
                 val now = System.currentTimeMillis()
-                val seats = snapshot.documents.mapNotNull { it.toSeat() }
+                val seats = snapshot.documents
+                    .mapNotNull { it.toSeat() }
+                    .filter { it.status == SeatStatus.PENDING }
                 val validSeats = seats.filter { it.expiresAt == null || now <= it.expiresAt }
                 val expiredIds = seats
                     .filter { it.expiresAt != null && now > it.expiresAt }
@@ -206,13 +209,18 @@ class FirebaseTeamSeatRepository(
         studentName: String,
         note: String
     ): Result<Unit> = runCatching {
-        val pendingSnap = seatsCollection
+        require(studentId.isNotBlank() && studentId != "user_sara") {
+            "يرجى تسجيل الدخول أولاً قبل حجز المقعد"
+        }
+        val applicantSeatsSnap = seatsCollection
             .whereEqualTo("applicantId", studentId)
-            .whereEqualTo("status", SeatStatus.PENDING.name)
             .get()
             .await()
+        val activePendingCount = applicantSeatsSnap.documents.count {
+            it.getString("status") == SeatStatus.PENDING.name
+        }
 
-        if (pendingSnap.size() >= MAX_CONCURRENT_PENDING) {
+        if (activePendingCount >= MAX_CONCURRENT_PENDING) {
             throw IllegalStateException("لا يمكنك التقديم على أكثر من 3 مقاعد معلقة في نفس الوقت")
         }
 
@@ -272,11 +280,13 @@ class FirebaseTeamSeatRepository(
         val teamId = seatDoc.getString("teamId")
         val roleRequired = seatDoc.getString("roleRequired").orEmpty()
 
-        val otherPendingSnap = seatsCollection
+        val applicantSeatsSnap = seatsCollection
             .whereEqualTo("applicantId", applicantId)
-            .whereEqualTo("status", SeatStatus.PENDING.name)
             .get()
             .await()
+        val otherPendingDocs = applicantSeatsSnap.documents.filter {
+            it.getString("status") == SeatStatus.PENDING.name && it.id != seatId
+        }
         val applicantUserRef = firestore.collection("users").document(applicantId)
         val applicantUserExists = applicantUserRef.get().await().exists()
 
@@ -296,8 +306,7 @@ class FirebaseTeamSeatRepository(
             }
         }
 
-        otherPendingSnap.documents
-            .filter { it.id != seatId }
+        otherPendingDocs
             .forEach { doc ->
                 batch.update(
                     doc.reference,
@@ -964,6 +973,69 @@ class FirebaseTeamSeatRepository(
         }
 
         userIds.size
+    }
+
+    override suspend fun deleteAdminBroadcast(broadcastId: String): Result<Unit> = runCatching {
+        val docRef = firestore.collection("broadcasts").document(broadcastId)
+        val broadcastSnap = docRef.get().await()
+        val createdAt = broadcastSnap.getLong("createdAt")
+        docRef.delete().await()
+
+        if (createdAt != null) {
+            val usersSnap = firestore.collection("users").get().await()
+            usersSnap.documents.forEach { userDoc ->
+                runCatching {
+                    val notifSnap = firestore.collection("users")
+                        .document(userDoc.id)
+                        .collection("notifications")
+                        .whereEqualTo("createdAt", createdAt)
+                        .get()
+                        .await()
+                    if (!notifSnap.isEmpty) {
+                        val batch = firestore.batch()
+                        notifSnap.documents.forEach { batch.delete(it.reference) }
+                        batch.commit().await()
+                    }
+                }
+            }
+        }
+        Unit
+    }
+
+    override suspend fun clearAllAdminBroadcasts(): Result<Unit> = runCatching {
+        val broadcastsSnap = firestore.collection("broadcasts").get().await()
+        broadcastsSnap.documents.chunked(400).forEach { chunk ->
+            val batch = firestore.batch()
+            chunk.forEach { batch.delete(it.reference) }
+            batch.commit().await()
+        }
+
+        val usersSnap = firestore.collection("users").get().await()
+        usersSnap.documents.forEach { userDoc ->
+            runCatching {
+                val notifSnap = firestore.collection("users")
+                    .document(userDoc.id)
+                    .collection("notifications")
+                    .whereEqualTo("type", NotificationType.ADMIN_BROADCAST.name)
+                    .get()
+                    .await()
+                if (!notifSnap.isEmpty) {
+                    notifSnap.documents.chunked(400).forEach { chunk ->
+                        val batch = firestore.batch()
+                        chunk.forEach { batch.delete(it.reference) }
+                        batch.commit().await()
+                    }
+                }
+            }
+        }
+        Unit
+    }
+
+    override suspend fun refreshAdminData(): Result<Unit> = runCatching {
+        firestore.collection("users").get(Source.SERVER).await()
+        teamsCollection.get(Source.SERVER).await()
+        firestore.collection("broadcasts").get(Source.SERVER).await()
+        Unit
     }
 
     override suspend fun saveFcmToken(uid: String, token: String): Result<Unit> = runCatching {

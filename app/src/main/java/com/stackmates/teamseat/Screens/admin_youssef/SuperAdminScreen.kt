@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -88,11 +89,16 @@ fun SuperAdminScreen(
     onToggleLockTeam: (teamId: String, locked: Boolean) -> Unit,
     onDeleteTeam: (teamId: String) -> Unit,
     onSendBroadcast: (title: String, message: String, onFinished: (Result<Int>) -> Unit) -> Unit = { _, _, cb -> cb(Result.success(0)) },
+    onDeleteBroadcast: (broadcastId: String) -> Unit = {},
+    onClearBroadcasts: () -> Unit = {},
+    onRefreshData: (onFinished: () -> Unit) -> Unit = { cb -> cb() },
     onBackClick: () -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Users, 1 = Teams, 2 = Broadcast
     var userToDelete by remember { mutableStateOf<User?>(null) }
     var teamToDelete by remember { mutableStateOf<Team?>(null) }
+    var showClearBroadcastsDialog by remember { mutableStateOf(false) }
+    var isRefreshing by remember { mutableStateOf(false) }
     var broadcastTitle by remember { mutableStateOf("") }
     var broadcastMessage by remember { mutableStateOf("") }
     var isSendingBroadcast by remember { mutableStateOf(false) }
@@ -128,6 +134,30 @@ fun SuperAdminScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                    }
+                },
+                actions = {
+                    IconButton(
+                        onClick = {
+                            if (!isRefreshing) {
+                                isRefreshing = true
+                                onRefreshData { isRefreshing = false }
+                            }
+                        }
+                    ) {
+                        if (isRefreshing) {
+                            CircularProgressIndicator(
+                                color = TeamSeatPrimaryTeal,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = "تحديث من Firebase",
+                                tint = TeamSeatPrimaryTeal
+                            )
+                        }
                     }
                 }
             )
@@ -610,14 +640,42 @@ fun SuperAdminScreen(
 
                 if (broadcasts.isNotEmpty()) {
                     item {
-                        Text(
-                            text = "سجل الرسائل الجماعية السابقة (${broadcasts.size})",
-                            fontFamily = TajawalFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            color = TeamSeatTitleDark,
-                            fontSize = 13.5.sp,
-                            modifier = Modifier.padding(horizontal = 4.dp)
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "سجل الرسائل الجماعية السابقة (${broadcasts.size})",
+                                fontFamily = TajawalFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = TeamSeatTitleDark,
+                                fontSize = 13.5.sp
+                            )
+                            OutlinedButton(
+                                onClick = { showClearBroadcastsDialog = true },
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, TeamSeatDangerRed),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Delete,
+                                    contentDescription = null,
+                                    tint = TeamSeatDangerRed,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.size(4.dp))
+                                Text(
+                                    text = "حذف الكل",
+                                    fontFamily = TajawalFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TeamSeatDangerRed,
+                                    fontSize = 11.5.sp
+                                )
+                            }
+                        }
                     }
                     items(broadcasts, key = { it.id }) { b ->
                         TeamSeatCard(contentPadding = 14.dp) {
@@ -649,13 +707,30 @@ fun SuperAdminScreen(
                                     fontSize = 12.5.sp,
                                     lineHeight = 18.sp
                                 )
-                                Text(
-                                    text = "وصل إلى ${b.recipientCount} مستخدم",
-                                    fontFamily = TajawalFontFamily,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = TeamSeatPrimaryTeal,
-                                    fontSize = 11.5.sp
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "وصل إلى ${b.recipientCount} مستخدم",
+                                        fontFamily = TajawalFontFamily,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = TeamSeatPrimaryTeal,
+                                        fontSize = 11.5.sp
+                                    )
+                                    IconButton(
+                                        onClick = { onDeleteBroadcast(b.id) },
+                                        modifier = Modifier.size(30.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Delete,
+                                            contentDescription = "حذف الرسالة",
+                                            tint = TeamSeatDangerRed,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -729,6 +804,41 @@ fun SuperAdminScreen(
                 },
                 dismissButton = {
                     OutlinedButton(onClick = { teamToDelete = null }) {
+                        Text("إلغاء", fontFamily = TajawalFontFamily)
+                    }
+                }
+            )
+        }
+
+        if (showClearBroadcastsDialog) {
+            AlertDialog(
+                onDismissRequest = { showClearBroadcastsDialog = false },
+                title = {
+                    Text(
+                        text = "حذف كل الرسائل الجماعية",
+                        fontFamily = TajawalFontFamily,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                text = {
+                    Text(
+                        text = "هل تريد حذف كل سجل الرسائل الجماعية وإزالتها من إشعارات المستخدمين؟",
+                        fontFamily = TajawalFontFamily
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            onClearBroadcasts()
+                            showClearBroadcastsDialog = false
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = TeamSeatDangerRed)
+                    ) {
+                        Text("حذف الكل", fontFamily = TajawalFontFamily, color = Color.White)
+                    }
+                },
+                dismissButton = {
+                    OutlinedButton(onClick = { showClearBroadcastsDialog = false }) {
                         Text("إلغاء", fontFamily = TajawalFontFamily)
                     }
                 }
