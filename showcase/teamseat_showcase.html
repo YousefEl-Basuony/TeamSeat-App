@@ -1,0 +1,2335 @@
+﻿<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TeamSeat — Interactive Motion Showcase</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-base: #0B191E;
+      --bg-deep: #10262D;
+      --glow-a: rgba(31, 163, 155, 0.28);
+      --glow-b: rgba(16, 38, 45, 0.38);
+      --accent: #1FA39B;
+      --accent-bright: #2dd4bf;
+      --accent-soft: rgba(31, 163, 155, 0.16);
+      --card-bg: rgba(14, 30, 37, 0.80);
+      --card-border: rgba(255, 255, 255, 0.10);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
+      background: var(--bg-base);
+      color: var(--text-main);
+      user-select: none;
+    }
+
+    /* Ambient animated backdrop */
+    .stage-backdrop {
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(46% 52% at 50% 46%, var(--glow-a), transparent 68%),
+        radial-gradient(50% 50% at 15% 84%, var(--glow-b), transparent 72%),
+        linear-gradient(135deg, var(--bg-base) 0%, var(--bg-deep) 100%);
+      transition: background 0.9s ease;
+      z-index: 0;
+    }
+
+    .grid-overlay {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: radial-gradient(circle at 50% 45%, black 30%, transparent 80%);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Main Stage Layout */
+    .stage {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 32px;
+      padding: 58px 48px 118px;
+      transition: padding 0.35s ease;
+    }
+
+    body.recording .stage {
+      padding: 28px 56px 92px;
+    }
+
+    /* Narrative Column (Right in RTL) */
+    .narrative-col {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      align-items: flex-start;
+      max-width: 440px;
+      justify-self: end;
+      padding-left: 8px;
+    }
+
+    .scene-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(45, 212, 191, 0.35);
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .scene-pill.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .scene-pill .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+      animation: pulseDot 1.6s infinite;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.45); opacity: 0.6; }
+    }
+
+    .headline {
+      font-size: clamp(26px, 2.8vw, 40px);
+      font-weight: 900;
+      line-height: 1.25;
+      color: #ffffff;
+      opacity: 0;
+      transform: translateY(16px);
+      transition: all 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .headline.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .subline {
+      font-size: clamp(15px, 1.3vw, 18px);
+      line-height: 1.65;
+      color: var(--text-muted);
+      font-weight: 500;
+      opacity: 0;
+      transform: translateY(14px);
+      transition: all 0.55s 0.08s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .subline.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .tech-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .tech-chip {
+      padding: 6px 12px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.09);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #cbd5e1;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: all 0.4s ease;
+    }
+
+    .tech-chip.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Center Phone Rig */
+    .phone-stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      perspective: 1400px;
+    }
+
+    .phone-rig {
+      position: relative;
+      width: auto;
+      height: min(520px, 57vh);
+      aspect-ratio: 9 / 19.3;
+      border-radius: 40px;
+      padding: 8px;
+      background: linear-gradient(145deg, #243942, #0b181d 55%, #192d35);
+      box-shadow:
+        0 30px 80px rgba(0, 0, 0, 0.68),
+        0 0 0 1px rgba(255, 255, 255, 0.14),
+        0 0 75px -10px rgba(31, 163, 155, 0.36);
+      transform-style: preserve-3d;
+      transition:
+        transform 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.85s ease;
+      animation: gentleFloat 6s ease-in-out infinite;
+    }
+
+    @keyframes gentleFloat {
+      0%, 100% { margin-top: 0px; }
+      50% { margin-top: -8px; }
+    }
+
+    .phone-screen {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 35px;
+      overflow: hidden;
+      background: #091318;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06);
+    }
+
+    .screen-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0;
+      transform: scale(0.96);
+      transition:
+        opacity 0.35s ease,
+        transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform, opacity;
+    }
+
+    .screen-img.active {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .screen-img.exit-left {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+
+    /* Live In-App Simulated Notification Toast */
+    .inapp-toast {
+      position: absolute;
+      top: 14px;
+      left: 12px;
+      right: 12px;
+      z-index: 14;
+      padding: 10px 13px;
+      border-radius: 16px;
+      background: rgba(10, 22, 30, 0.92);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(45, 212, 191, 0.48);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+      color: #f8fafc;
+      font-size: 11.5px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0;
+      transform: translateY(-28px) scale(0.94);
+      pointer-events: none;
+      transition: all 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .inapp-toast.show {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    /* Self-Drawing Vector SVG Motion Graphics */
+    .svg-story-box {
+      width: 100%;
+      background: rgba(9, 18, 25, 0.85);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(45, 212, 191, 0.28);
+      border-radius: 22px;
+      padding: 14px 16px;
+      box-shadow: 0 18px 46px rgba(0,0,0,0.48);
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    .svg-story-box.active {
+      display: flex;
+      animation: wordPopIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .svg-draw {
+      stroke-dasharray: 420;
+      stroke-dashoffset: 420;
+      transition: stroke-dashoffset 1.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+    }
+
+    .svg-draw.drawn {
+      stroke-dashoffset: 0;
+    }
+
+    .svg-node {
+      opacity: 0;
+      transform-box: fill-box;
+      transform-origin: center;
+      transform: scale(0.5);
+      transition: opacity 0.45s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .svg-node.pop {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .svg-node.erased {
+      opacity: 0;
+      transform: scale(0.2) rotate(-14deg);
+    }
+
+    /* Simulated Finger Tap Indicator */
+    .tap-cursor {
+      position: absolute;
+      width: 44px;
+      height: 44px;
+      margin-left: -22px;
+      margin-top: -22px;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 12;
+      transition: opacity 0.2s ease;
+    }
+
+    .tap-cursor.show {
+      opacity: 1;
+    }
+
+    .tap-core {
+      position: absolute;
+      inset: 11px;
+      border-radius: 50%;
+      background: rgba(45, 212, 191, 0.92);
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      transform: scale(1);
+    }
+
+    .tap-cursor.tapping .tap-core {
+      animation: tapPress 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .tap-ripple {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 2.5px solid #2dd4bf;
+      opacity: 0;
+    }
+
+    .tap-cursor.tapping .tap-ripple {
+      animation: rippleOut 0.75s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes tapPress {
+      0% { transform: scale(1.25); }
+      45% { transform: scale(0.72); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes rippleOut {
+      0% { transform: scale(0.4); opacity: 0.95; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+
+    /* Floating Callout Column (Left in RTL) */
+    .callouts-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      align-items: flex-end;
+      max-width: 360px;
+      justify-self: start;
+      padding-right: 8px;
+    }
+
+    .callout-card {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 20px;
+      background: var(--card-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--card-border);
+      box-shadow: 0 18px 40px rgba(0,0,0,0.32);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      opacity: 0;
+      transform: translateX(-24px) scale(0.95);
+      transition: all 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .callout-card.visible {
+      opacity: 1;
+      transform: translateX(0) scale(1);
+    }
+
+    .callout-icon {
+      width: 42px;
+      height: 42px;
+      flex-shrink: 0;
+      border-radius: 14px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(45, 212, 191, 0.32);
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+    }
+
+    .callout-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+
+    .callout-desc {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+      line-height: 1.4;
+    }
+
+    /* Synced Kinetic Caption Dock */
+    .caption-dock {
+      position: fixed;
+      left: 50%;
+      bottom: 72px;
+      transform: translateX(-50%);
+      z-index: 15;
+      max-width: min(680px, 88vw);
+      text-align: center;
+      pointer-events: none;
+      transition: bottom 0.35s ease;
+    }
+
+    body.recording .caption-dock {
+      bottom: 22px;
+    }
+
+    .caption-box {
+      display: inline-flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 18px;
+      border-radius: 16px;
+      background: rgba(8, 14, 19, 0.84);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(45, 212, 191, 0.22);
+      box-shadow: 0 12px 34px rgba(0,0,0,0.45);
+      min-height: 40px;
+      align-items: center;
+      transition: all 0.25s ease;
+    }
+
+    @keyframes wordPopIn {
+      0% { opacity: 0; transform: translateY(8px) scale(0.9); filter: blur(2px); }
+      100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+    }
+
+    .caption-word {
+      display: inline-block;
+      font-size: clamp(14px, 1.25vw, 17px);
+      font-weight: 700;
+      opacity: 0;
+      transform: translateY(5px);
+      color: rgba(241, 245, 249, 0.75);
+      transition: opacity 0.22s ease, transform 0.22s ease, color 0.2s ease, text-shadow 0.2s ease;
+    }
+
+    .caption-word.revealed {
+      opacity: 0.85;
+      transform: translateY(0);
+    }
+
+    .caption-word.spoken {
+      opacity: 1;
+      color: #f8fafc;
+      transform: translateY(0);
+    }
+
+    .caption-word.active {
+      opacity: 1;
+      color: #5eead4;
+      transform: scale(1.04);
+      text-shadow: 0 0 14px rgba(45, 212, 191, 0.55);
+    }
+
+    body.hide-captions .caption-dock {
+      display: none !important;
+    }
+
+    /* Studio Controls Bar (Auto-hidden in Recording Mode) */
+    .top-hud, .controls-dock {
+      position: fixed;
+      z-index: 25;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    .top-hud {
+      top: 16px;
+      left: 20px;
+      right: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .top-hud > * { pointer-events: auto; }
+
+    .brand-chip, .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 16px;
+      background: rgba(15, 23, 30, 0.82);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255,255,255,0.10);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .controls-dock {
+      left: 20px;
+      right: 20px;
+      bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .timeline-track {
+      direction: ltr;
+      width: min(880px, 92vw);
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(255,255,255,0.12);
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .timeline-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #14b8a6, #2dd4bf);
+      border-radius: 99px;
+      transition: width 0.08s linear;
+    }
+
+    .controls-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 20px;
+      background: rgba(15, 23, 30, 0.88);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.10);
+    }
+
+    button.btn, label.btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.10);
+      background: rgba(255,255,255,0.06);
+      color: #f1f5f9;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    button.btn:hover, label.btn:hover {
+      background: rgba(255,255,255,0.13);
+      transform: translateY(-1px);
+    }
+
+    button.btn.primary {
+      background: linear-gradient(135deg, #2dd4bf, #14b8a6);
+      color: #071015;
+      border-color: transparent;
+      font-weight: 800;
+    }
+
+    button.btn.active-toggle {
+      background: rgba(45, 212, 191, 0.20);
+      border-color: rgba(45, 212, 191, 0.55);
+      color: #2dd4bf;
+    }
+
+    .scene-dots {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      margin: 0 4px;
+    }
+
+    .scene-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.04);
+      color: #94a3b8;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: all 0.2s ease;
+    }
+
+    .scene-dot.active {
+      background: #2dd4bf;
+      color: #071015;
+      border-color: transparent;
+      transform: scale(1.1);
+    }
+
+    .time-readout {
+      font-size: 12px;
+      color: #94a3b8;
+      font-weight: 700;
+      min-width: 82px;
+      text-align: center;
+      direction: ltr;
+    }
+
+    body.recording .top-hud,
+    body.recording .controls-dock {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(14px);
+    }
+
+    .rec-hint {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(0,0,0,0.65);
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    body.recording .rec-hint.flash {
+      opacity: 1;
+    }
+
+    /* Script Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 9, 13, 0.78);
+      backdrop-filter: blur(8px);
+      z-index: 40;
+      display: none;
+      place-items: center;
+      padding: 20px;
+    }
+
+    .modal-overlay.open {
+      display: grid;
+    }
+
+    .modal-card {
+      width: min(680px, 96vw);
+      max-height: 82vh;
+      overflow: auto;
+      background: #101a22;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 24px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-card pre {
+      white-space: pre-wrap;
+      font-family: inherit;
+      font-size: 13.5px;
+      line-height: 1.75;
+      color: #cbd5e1;
+      background: rgba(0,0,0,0.28);
+      padding: 14px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    /* Motion Graphics FX Canvas & Phone Enhancements */
+    #fxCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.72;
+    }
+
+    @keyframes phoneFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+
+    .phone-stage.floating {
+      animation: phoneFloat 5.2s ease-in-out infinite;
+    }
+
+    .phone-sheen {
+      position: absolute;
+      inset: 0;
+      z-index: 9;
+      pointer-events: none;
+      background: linear-gradient(115deg, transparent 25%, rgba(255,255,255,0.16) 48%, transparent 72%);
+      transform: translateX(-130%);
+      transition: none;
+    }
+
+    .phone-sheen.sweep {
+      transform: translateX(130%);
+      transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Left Column Wrapper & Motion Graphics Panel (Never covers phone) */
+    .left-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      align-items: stretch;
+      justify-content: center;
+    }
+
+    .motion-stage {
+      display: none;
+      pointer-events: none;
+      opacity: 0;
+      transform: scale(0.95) translateY(10px);
+      transition: opacity 0.45s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .motion-stage.active {
+      display: flex;
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+
+    .mg-card {
+      width: min(410px, 92vw);
+      background: rgba(9, 17, 24, 0.90);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(45, 212, 191, 0.32);
+      border-radius: 24px;
+      padding: 18px 20px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.65), 0 0 40px rgba(45, 212, 191, 0.14);
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .mg-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #5eead4;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .mg-badge {
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(45, 212, 191, 0.16);
+      border: 1px solid rgba(45, 212, 191, 0.35);
+      color: #99f6e4;
+    }
+
+    /* Chaos Bubbles Animation */
+    .chaos-bubble {
+      padding: 9px 13px;
+      border-radius: 14px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fecaca;
+      font-size: 12.5px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      opacity: 0;
+      transform: translateX(18px);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    .chaos-bubble.show { opacity: 1; transform: translateX(0); }
+
+    .order-banner {
+      padding: 11px 14px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(13, 148, 136, 0.28), rgba(56, 189, 248, 0.18));
+      border: 1px solid rgba(45, 212, 191, 0.45);
+      color: #ccfbf1;
+      font-size: 13px;
+      font-weight: 800;
+      text-align: center;
+      opacity: 0;
+      transform: scale(0.95);
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+    .order-banner.show { opacity: 1; transform: scale(1); }
+
+    /* Seat Legend Pills */
+    .legend-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .legend-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: 0 0 10px currentColor;
+    }
+
+    /* Transaction Flow Steps */
+    .tx-step {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 13px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.09);
+      font-size: 12.5px;
+      opacity: 0.35;
+      transform: translateY(6px);
+      transition: all 0.4s ease;
+    }
+    .tx-step.lit {
+      opacity: 1;
+      transform: translateY(0);
+      background: rgba(45, 212, 191, 0.12);
+      border-color: rgba(45, 212, 191, 0.4);
+    }
+
+    /* Stack Mates 6-Member Grid */
+    .team-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+    .member-card {
+      padding: 10px 11px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.09);
+      opacity: 0.25;
+      transform: scale(0.94);
+      transition: all 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .member-card.active {
+      opacity: 1;
+      transform: scale(1);
+      background: rgba(45, 212, 191, 0.13);
+      border-color: rgba(45, 212, 191, 0.45);
+      box-shadow: 0 8px 24px rgba(45, 212, 191, 0.14);
+    }
+    .member-name { font-size: 12.5px; font-weight: 800; color: #f8fafc; }
+    .member-role { font-size: 11px; color: #5eead4; margin-top: 2px; font-weight: 600; }
+
+    /* Download CTA Pulse */
+    @keyframes ctaGlow {
+      0%, 100% { box-shadow: 0 0 20px rgba(45, 212, 191, 0.3); }
+      50% { box-shadow: 0 0 38px rgba(45, 212, 191, 0.65); }
+    }
+    .cta-box {
+      padding: 16px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, rgba(13, 148, 136, 0.32), rgba(14, 165, 233, 0.22));
+      border: 1px solid rgba(45, 212, 191, 0.55);
+      text-align: center;
+      animation: ctaGlow 2.4s ease-in-out infinite;
+    }
+
+    /* Audio Visualizer Bars in Caption Dock */
+    .eq-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 3px;
+      height: 18px;
+      margin-inline-end: 8px;
+      vertical-align: middle;
+    }
+    .eq-bar {
+      width: 3px;
+      height: 5px;
+      border-radius: 3px;
+      background: linear-gradient(to top, #0d9488, #5eead4);
+      transition: height 0.09s ease;
+    }
+
+    /* Ultra-clean Video-Edit Mode: Only 1 active callout at a time, never stacked */
+    .callouts-col .callout-card {
+      display: none;
+    }
+    .callouts-col .callout-card.current-one {
+      display: flex;
+      opacity: 1;
+      transform: translateX(0);
+      animation: wordPopIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Hide noisy 19 scene dots in bottom bar */
+    .scene-dots {
+      display: none !important;
+    }
+
+    /* Ultra-thin 2px progress bar visible in Clean Recording Mode */
+    .rec-progress-track {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 2px;
+      background: rgba(255, 255, 255, 0.08);
+      z-index: 30;
+      direction: ltr;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    body.recording .rec-progress-track {
+      opacity: 1;
+    }
+
+    .rec-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #1FA39B, #2dd4bf);
+      transition: width 0.08s linear;
+    }
+
+    @media (max-width: 1020px) {
+      .stage {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr;
+        padding: 70px 18px 140px;
+        gap: 14px;
+      }
+      .narrative-col, .callouts-col {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="fxCanvas"></canvas>
+  <div class="stage-backdrop" id="stageBackdrop"></div>
+  <div class="grid-overlay"></div>
+
+  <div class="rec-hint" id="recHint">وضع التسجيل مفعّل — اضغط R أو H أو Esc لإظهار الأزرار</div>
+  <div class="rec-progress-track" aria-hidden="true">
+    <div class="rec-progress-fill" id="recProgressFill"></div>
+  </div>
+
+  <!-- Top HUD -->
+  <div class="top-hud">
+    <div class="brand-chip">
+      <span>🪑</span>
+      <span>TeamSeat • Interactive Showcase</span>
+      <span id="audioStatusTag" style="color:#94a3b8;font-weight:600;font-size:12px;">• بدون صوت خارجي (SFX شغال)</span>
+    </div>
+    <div class="hud-group">
+      <label class="btn" title="ارفع ملف صوت ElevenLabs MP3/WAV للمزامنة الدقيقة">
+        🎙️ تحميل صوت MP3
+        <input type="file" id="audioInput" accept="audio/*" hidden />
+      </label>
+      <button class="btn" id="ttsToggleBtn" title="تشغيل نطق تجريبي بالمتصفح إذا لم ترفع ملف صوت">🗣️ صوت تجريبي</button>
+      <button class="btn active-toggle" id="sfxToggleBtn">🔊 المؤثرات: شغالة</button>
+      <button class="btn active-toggle" id="captionToggleBtn" title="إظهار أو إخفاء الكابشن (اختصار: C)">💬 الكابشن [C]</button>
+      <button class="btn" id="syncMinusBtn" title="تقديم/تأخير التزامن -0.5 ثانية">⏪ -0.5s</button>
+      <button class="btn" id="syncPlusBtn" title="تقديم/تأخير التزامن +0.5 ثانية">⏩ +0.5s</button>
+      <button class="btn" id="scriptBtn">📝 السكريبت</button>
+      <button class="btn" id="recordModeBtn" title="إخفاء الواجهة للتسجيل بـ OBS أو Win+G (اختصار: R)">🎥 وضع التسجيل [R]</button>
+    </div>
+  </div>
+
+  <!-- Center Cinematic Stage -->
+  <main class="stage">
+    <!-- Right Column: Narrative -->
+    <section class="narrative-col">
+      <div class="scene-pill" id="scenePill">
+        <span class="dot"></span>
+        <span id="sceneBadgeText">01 / 11 • البداية</span>
+      </div>
+      <h1 class="headline" id="headlineEl"></h1>
+      <p class="subline" id="sublineEl"></p>
+      <div class="tech-chips" id="techChips"></div>
+    </section>
+
+    <!-- Center Column: Animated 3D Phone -->
+    <section class="phone-stage floating" id="phoneStage">
+      <div class="phone-rig" id="phoneRig">
+        <div class="phone-screen" id="phoneScreen">
+          <!-- Images injected dynamically -->
+          <div class="phone-sheen" id="phoneSheen"></div>
+          <div class="inapp-toast" id="inAppToast"></div>
+          <div class="tap-cursor" id="tapCursor">
+            <div class="tap-ripple"></div>
+            <div class="tap-core"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Left Column: Animated Feature Callouts + Motion Graphics Panel -->
+    <div class="left-panel">
+      <div class="svg-story-box" id="svgStoryBox"></div>
+      <div class="motion-stage" id="motionStage"></div>
+      <section class="callouts-col" id="calloutsCol"></section>
+    </div>
+  </main>
+
+  <!-- Kinetic Synced Captions -->
+  <div class="caption-dock">
+    <div class="caption-box" id="captionBox"></div>
+    <div style="margin-top:6px;display:flex;justify-content:center;">
+      <div class="eq-bars" id="eqBars" aria-hidden="true">
+        <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+        <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Playback Controls -->
+  <div class="controls-dock">
+    <div class="timeline-track" id="timelineTrack">
+      <div class="timeline-fill" id="timelineFill"></div>
+    </div>
+    <div class="controls-row">
+      <button class="btn primary" id="playBtn">▶ تشغيل العرض</button>
+      <button class="btn" id="restartBtn">↺ من الأول</button>
+      <div class="scene-dots" id="sceneDots"></div>
+      <span class="time-readout" id="timeReadout">000.0 / 145.0s</span>
+    </div>
+  </div>
+
+  <!-- Script Modal -->
+  <div class="modal-overlay" id="scriptModal">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="font-size:18px;font-weight:800;">🎙️ سكريبت الصوت السريع (متزامن مع 02:25 دقيقة)</h3>
+        <div style="display:flex;gap:8px;">
+          <button class="btn primary" id="copyScriptBtn">📋 نسخ النص كامل</button>
+          <button class="btn" id="closeScriptBtn">✕ إغلاق</button>
+        </div>
+      </div>
+      <p style="font-size:13px;color:#94a3b8;">
+        انسخ السكريبت ده وحطه في ElevenLabs، ولما تطلع ملف الصوت (MP3) ارفعه من زر <b>«تحميل صوت MP3»</b> فوق (أو اسحبه وأفلته جوه الصفحة)، وهتلاقي الكابشنز والأنيميشن متزامنين مع صوتك فوراً.
+      </p>
+      <pre id="scriptPreview"></pre>
+    </div>
+  </div>
+
+  <audio id="voiceAudio" preload="auto"></audio>
+
+  <script>
+    const SCENES = [
+      {
+        id: 1,
+        start: 0.0,
+        end: 16.0,
+        img: './teamseat_assets/01_splash.png',
+        motionMode: 'chaos-vs-order',
+        badge: '01 / 15 • المشكلة والفكرة',
+        headline: 'تيم التخرج.. من غير فوضى الجروبات',
+        subline: 'منصة واحدة بتجمع الطلبة والتيمات وتنهي ضياع الرسايل في واتساب وتيليجرام.',
+        chips: ['TeamSeat', 'Android Native', 'Firebase Real-Time'],
+        ambient: ['rgba(31, 163, 155, 0.28)', 'rgba(16, 38, 45, 0.38)'],
+        tilt: 'rotateY(5deg) rotateX(2deg) scale(1.0)',
+        focus: { scale: 1.03, origin: '50% 45%' },
+        sfxOnEnter: 'chime',
+        callouts: [],
+        captions: [
+          { from: 0.0, to: 6.0, text: 'كام مرة كتبت في جروب الدفعة: حد محتاج Android Developer؟ والرسالة ضاعت وسط مئات الرسايل؟' },
+          { from: 6.0, to: 16.0, text: 'من هنا جت فكرة Team Seat — منصة واحدة بتجمع الطلبة والتيمات وتنظم اختيار الفريق وحجز المقاعد. خلوني أوريكم التطبيق.' }
+        ]
+      },
+      {
+        id: 2,
+        start: 16.0,
+        end: 25.0,
+        img: './teamseat_assets/06_notifications.jpg',
+        badge: '02 / 15 • تسجيل الدخول',
+        headline: 'دخول في ثواني.. وتبديل ذكي للحسابات',
+        subline: 'سجّل بالإيميل الجامعي أو Google وبدّل بين حساباتك المحفوظة بضغطة واحدة.',
+        chips: ['Firebase Auth', 'Google Sign-In', 'Account Switcher'],
+        ambient: ['rgba(56, 189, 248, 0.22)', 'rgba(31, 163, 155, 0.18)'],
+        tilt: 'rotateY(-5deg) rotateX(2deg) scale(1.0)',
+        focus: { scale: 1.04, origin: '50% 60%' },
+        tap: { x: 50, y: 74, at: 18.5 },
+        sfxOnEnter: 'whoosh',
+        callouts: [
+          { at: 16.5, icon: '🔐', title: 'إيميل جامعي أو Google', desc: 'دخول سريع وتبديل بين أكتر من حساب محفوظ' }
+        ],
+        captions: [
+          { from: 16.0, to: 25.0, text: 'أول ما تفتح التطبيق، تسجل دخول بالإيميل الجامعي أو حساب Google، وتقدر تحفظ أكتر من حساب وتبدّل بينهم بسهولة.' }
+        ]
+      },
+      {
+        id: 3,
+        start: 25.0,
+        end: 30.0,
+        img: './teamseat_assets/03_home_light.jpg',
+        badge: '03 / 15 • الرئيسية والمشاريع',
+        headline: 'كل التيمات المتاحة قدامك في لحظة',
+        subline: 'تصفح الفرق المفتوحة والمشاريع المنفذة وطلبات القائد مباشرة في الـ Home.',
+        chips: ['Home Feed', 'Leader Requests', 'Completed Projects'],
+        ambient: ['rgba(16, 185, 129, 0.22)', 'rgba(31, 163, 155, 0.18)'],
+        tilt: 'rotateY(5deg) rotateX(1deg) scale(1.0)',
+        focus: { scale: 1.04, origin: '50% 44%' },
+        sfxOnEnter: 'whoosh',
+        callouts: [
+          { at: 25.5, icon: '👑', title: 'طلبات الانضمام في الهوم', desc: 'بتظهر لقائد التيم فوق علطول للمراجعة السريعة' }
+        ],
+        captions: [
+          { from: 25.0, to: 30.0, text: 'في الـ Home بتشوف التيمات المتاحة والمشاريع المنفذة، ولو انت Team Leader طلبات الانضمام بتظهرلك فوق علطول.' }
+        ]
+      },
+      {
+        id: 4,
+        start: 30.0,
+        end: 35.0,
+        img: './teamseat_assets/13_search_explore.jpg',
+        badge: '04 / 15 • البحث والفلاتر',
+        headline: 'فلترة ذكية حسب تخصصك ومشروعك',
+        subline: 'ابحث باسم المشروع أو فلتر بالتخصص للوصول السريع للفريق المناسب.',
+        chips: ['Smart Search', 'Track Filters'],
+        ambient: ['rgba(14, 165, 233, 0.22)', 'rgba(31, 163, 155, 0.18)'],
+        tilt: 'rotateY(-4deg) rotateX(2deg) scale(1.0)',
+        focus: { scale: 1.06, origin: '50% 24%' },
+        tap: { x: 46, y: 23, at: 32.0 },
+        sfxOnEnter: 'whoosh',
+        callouts: [
+          { at: 30.5, icon: '🔎', title: 'بحث وفلاتر التخصص', desc: 'Android, Flutter, Backend, UI/UX في لحظة' }
+        ],
+        captions: [
+          { from: 30.0, to: 35.0, text: 'وتقدر تبحث باسم المشروع أو تفلتر بالتخصص علشان توصل للتيم اللي محتاجك.' }
+        ]
+      },
+      {
+        id: 5,
+        start: 35.0,
+        end: 40.0,
+        img: './teamseat_assets/08_calendar.jpg',
+        badge: '05 / 15 • الوضع الليلي',
+        headline: 'دعم كامل للـ Dark Mode ومؤشرات لايف',
+        subline: 'ألوان مريحة للعين مع نقط تنبيه حية للرسايل والطلبات الجديدة.',
+        chips: ['Full Dark Mode', 'Live Unread Dots'],
+        ambient: ['rgba(99, 102, 241, 0.24)', 'rgba(31, 163, 155, 0.18)'],
+        tilt: 'rotateY(5deg) rotateX(1deg) scale(1.0)',
+        focus: { scale: 1.04, origin: '50% 35%' },
+        sfxOnEnter: 'whoosh',
+        callouts: [
+          { at: 35.5, icon: '🌙', title: 'ثيم ليلي كامل', desc: 'مع مؤشرات تنبيه لايف للرسايل والطلبات' }
+        ],
+        captions: [
+          { from: 35.0, to: 40.0, text: 'مع دعم كامل للـ Dark Mode ومؤشرات تنبيه لايف للرسايل والطلبات الجديدة.' }
+        ]
+      },
+      {
+        id: 6,
+        start: 40.0,
+        end: 55.0,
+        img: './teamseat_assets/05_seat_map.jpg',
+        motionMode: 'seat-legend',
+        badge: '06 / 15 • خريطة المقاعد التفاعلية',
+        headline: 'قلب التطبيق: Interactive Seat Map',
+        subline: 'كل مقعد بيمثل تخصص بحالة واضحة — اختار دورك وابعت طلبك بنبذة مختصرة.',
+        chips: ['4 Seat States', 'Role-Based Seats'],
+        ambient: ['rgba(31, 163, 155, 0.28)', 'rgba(14, 165, 233, 0.18)'],
+        tilt: 'rotateY(3deg) rotateX(2deg) scale(1.0)',
+        focus: { scale: 1.06, origin: '50% 60%' },
+        tap: { x: 30, y: 66, at: 48.5 },
+        sfxOnEnter: 'chime',
+        callouts: [],
+        captions: [
+          { from: 40.0, to: 48.0, text: 'نيجي لأهم جزء في التطبيق: الـ Interactive Seat Map. كل مقعد بيمثل تخصص بحالة واضحة: متاح، قيد المراجعة، محجوز، أو مقفول.' },
+          { from: 48.0, to: 55.0, text: 'بتضغط على الدور المناسب ليك وتكتب نبذة بسيطة تعرف بيها قائد التيم عن نفسك.' }
+        ]
+      },
+      {
+        id: 7,
+        start: 55.0,
+        end: 66.0,
+        img: './teamseat_assets/05_seat_map.jpg',
+        motionMode: 'fairness-rule',
+        badge: '07 / 15 • نظام العدالة والـ 48 ساعة',
+        headline: 'منع الحجز العشوائي بـ 3 طلبات و48 ساعة',
+        subline: 'حد أقصى 3 طلبات معلقة، والطلب يتلغي تلقائياً بعد 48 ساعة لو مفيش رد.',
+        chips: ['Max 3 Pending', '48h Auto-Expire'],
+        ambient: ['rgba(245, 158, 11, 0.22)', 'rgba(31, 163, 155, 0.18)'],
+        tilt: 'rotateY(-4deg) rotateX(2deg) scale(1.0)',
+        focus: { scale: 1.08, origin: '50% 26%' },
+        sfxOnEnter: 'whoosh',
+        callouts: [],
+        captions: [
+          { from: 55.0, to: 66.0, text: 'وعلشان العدالة، حددنا 3 طلبات معلقة كحد أقصى لكل طالب، وكل طلب ليه مهلة 48 ساعة علشان محدش يعطل فرص غيره.' }
+        ]
+      },
+      {
+        id: 8,
+        start: 66.0,
+        end: 74.0,
+        img: './teamseat_assets/04_home_dark.jpg',
+        badge: '08 / 15 • بروفايل الطالب والروابط',
+        headline: 'اختيار الفريق على أسس حقيقية',
+        subline: 'القائد بيراجع صورتك ومهاراتك وروابط GitHub وLinkedIn قبل القبول.',
+        chips: ['Public Profile', 'GitHub & LinkedIn'],
+        ambient: ['rgba(56, 189, 248, 0.22)', 'rgba(31, 163, 155, 0.18)'],
+        tilt: 'rotateY(5deg) rotateX(1deg) scale(1.0)',
+        focus: { scale: 1.05, origin: '50% 58%' },
+        tap: { x: 50, y: 74, at: 70.0 },
+        sfxOnEnter: 'whoosh',
+        callouts: [
+          { at: 66.5, icon: '🧑‍💻', title: 'مهارات وبورتفوليو حقيقي', desc: 'معاينة GitHub وLinkedIn مباشرة قبل القبول' }
+        ],
+        captions: [
+          { from: 66.0, to: 74.0, text: 'قائد التيم يقدر يفتح بروفايل كل طالب ويشوف مهاراته وروابط GitHub وLinkedIn قبل ما ياخد قرار القبول أو الرفض.' }
+        ]
+      },
+      {
+        id: 9,
+        start: 74.0,
+        end: 84.0,
+        img: './teamseat_assets/09_profile.jpg',
+        badge: '09 / 15 • القبول الموحد والإشعارات',
+        headline: 'موافقة واحدة تلغي باقي الطلبات تلقائياً',
+        subline: 'الكرسي بيتحجز باسمك والمقاعد التانية بترجع متاحة، مع إشعار لحظي في Notification Center.',
+        chips: ['Atomic Approval', 'Notification Center'],
+        ambient: ['rgba(16, 185, 129, 0.24)', 'rgba(31, 163, 155, 0.18)'],
+        tilt: 'rotateY(-5deg) rotateX(2deg) scale(1.0)',
+        focus: { scale: 1.05, origin: '50% 52%' },
+        tap: { x: 52, y: 55, at: 76.0 },
+        sfxOnEnter: 'chime',
+        callouts: [
+          { at: 74.5, icon: '✅', title: 'تنظيف تلقائي للمقاعد', desc: 'باقي طلباتك تتلغي وتفتح المقاعد لغيرك فوراً' }
+        ],
+        captions: [
+          { from: 74.0, to: 84.0, text: 'وبمجرد القبول، المقعد بيتحجز رسمياً، وباقي طلباتك المعلقة بتتلغي تلقائياً والمقاعد بترجع متاحة لغيرك، وكل التحديثات بتظهر في الـ Notification Center.' }
+        ]
+      },
+      {
+        id: 10,
+        start: 84.0,
+        end: 92.0,
+        img: './teamseat_assets/12_team_chat.png',
+        badge: '10 / 15 • مساحة العمل والشات',
+        headline: 'Group Chat لايف وVoice Notes',
+        subline: 'شات جماعي لأعضاء الفريق بالرسايل الصوتية وصورة المرسل وعلامات القراءة ✓✓.',
+        chips: ['Group Chat', 'Voice Notes', 'Read Receipts ✓✓'],
+        ambient: ['rgba(31, 163, 155, 0.26)', 'rgba(56, 189, 248, 0.16)'],
+        tilt: 'rotateY(4deg) rotateX(2deg) scale(1.0)',
+        focus: { scale: 1.04, origin: '50% 45%' },
+        tap: { x: 18, y: 92, at: 86.0 },
+        sfxOnEnter: 'whoosh',
+        callouts: [
+          { at: 84.5, icon: '🎙️', title: 'تواصل منظم جوه الفريق', desc: 'رسايل نصية وفويس نوت ومؤشرات القراءة ✓✓' }
+        ],
+        captions: [
+          { from: 84.0, to: 92.0, text: 'بعد ما تنضم للتيم بتدخل مساحة العمل: Group Chat لايف بيدعم الـ Voice Notes وعلامات قراءة الرسايل.' }
+        ]
+      },
+      {
+        id: 11,
+        start: 92.0,
+        end: 99.0,
+        img: './teamseat_assets/02_login.jpg',
+        badge: '11 / 15 • تقويم الفريق',
+        headline: 'Team Calendar للمواعيد والتسليمات',
+        subline: 'متابعة اجتماعات الدكتور والمعيدة بأي يوم مع إشعار فوري لكل الأعضاء.',
+        chips: ['Team Calendar', 'Meeting Alerts'],
+        ambient: ['rgba(14, 165, 233, 0.24)', 'rgba(16, 185, 129, 0.16)'],
+        tilt: 'rotateY(-4deg) rotateX(1deg) scale(1.0)',
+        focus: { scale: 1.05, origin: '50% 42%' },
+        tap: { x: 25, y: 90, at: 94.5 },
+        sfxOnEnter: 'whoosh',
+        callouts: [
+          { at: 92.5, icon: '📅', title: 'مواعيدك مش هتضيع', desc: 'إشعار تلقائي للفريق عند إضافة أي ميعاد جديد' }
+        ],
+        captions: [
+          { from: 92.0, to: 99.0, text: 'وكمان Team Calendar لمتابعة مواعيد التسليم والـ Meetings مع الدكتور والمعيدة بإشعار فوري للأعضاء.' }
+        ]
+      },
+      {
+        id: 12,
+        start: 99.0,
+        end: 106.0,
+        img: './teamseat_assets/07_workspace.jpg',
+        badge: '12 / 15 • إغلاق التيم وتصدير PDF',
+        headline: 'كشف التسليم الرسمي PDF بضغطة زر',
+        subline: 'القائد بيقفل التيم عند الاكتمال ويصدر ملف PDF منسق في مجلد Downloads.',
+        chips: ['Lock Team 🔒', 'PDF Export 📄'],
+        ambient: ['rgba(16, 185, 129, 0.24)', 'rgba(31, 163, 155, 0.18)'],
+        tilt: 'rotateY(5deg) rotateX(-1deg) scale(1.0)',
+        focus: { scale: 1.05, origin: '50% 46%' },
+        tap: { x: 30, y: 47, at: 101.0 },
+        sfxOnEnter: 'chime',
+        callouts: [
+          { at: 99.5, icon: '📄', title: 'جاهز للتسليم للدكتور', desc: 'يتحفظ مباشرة على الموبايل في مجلد Downloads' }
+        ],
+        captions: [
+          { from: 99.0, to: 106.0, text: 'ولما الفريق يكتمل، القائد يقفل التيم ويصدر كشف التسليم الرسمي PDF بيتحفظ مباشرة في مجلد Downloads.' }
+        ]
+      },
+      {
+        id: 13,
+        start: 106.0,
+        end: 122.0,
+        img: './teamseat_assets/05_seat_map.jpg',
+        motionMode: 'race-condition',
+        badge: '13 / 15 • الباك إند ومنع الـ Race Condition',
+        headline: 'Kotlin Flow + Transactions + Security Rules',
+        subline: 'تحديث لحظي وحماية كاملة لو طالبين ضغطوا على نفس المقعد في نفس اللحظة.',
+        chips: ['Kotlin & Compose', 'Firestore Transactions', 'Batch Writes', 'Security Rules'],
+        ambient: ['rgba(16, 185, 129, 0.26)', 'rgba(245, 158, 11, 0.16)'],
+        tilt: 'rotateY(4deg) rotateX(2deg) scale(1.0)',
+        focus: { scale: 1.03, origin: '50% 50%' },
+        sfxOnEnter: 'chime',
+        callouts: [],
+        captions: [
+          { from: 106.0, to: 114.0, text: 'في الباك إند، التطبيق مبني بـ Kotlin وJetpack Compose مع Firebase Firestore وKotlin Flow للتحديث اللحظي.' },
+          { from: 114.0, to: 122.0, text: 'وحلّينا مشكلة الـ Race Condition بـ Firestore Transactions وBatch Writes، مع تأمين البيانات بـ Security Rules.' }
+        ]
+      },
+      {
+        id: 14,
+        start: 122.0,
+        end: 131.0,
+        img: './teamseat_assets/11_admin_broadcast.jpg',
+        badge: '14 / 15 • Super Admin & FCM',
+        headline: 'لوحة تحكم الأدمن وبث الإشعارات الجماعية',
+        subline: 'متابعة التيمات لحظياً مع إشعارات الخلفية عبر FCM وWorkManager.',
+        chips: ['Super Admin', 'FCM Push', 'WorkManager'],
+        ambient: ['rgba(245, 158, 11, 0.22)', 'rgba(31, 163, 155, 0.18)'],
+        tilt: 'rotateY(-4deg) rotateX(2deg) scale(1.0)',
+        focus: { scale: 1.05, origin: '50% 54%' },
+        tap: { x: 50, y: 67, at: 124.5 },
+        sfxOnEnter: 'whoosh',
+        callouts: [
+          { at: 122.5, icon: '📢', title: 'إدارة حية وبث جماعي', desc: 'إشعارات شغالة في الخلفية عبر FCM وWorkManager' }
+        ],
+        captions: [
+          { from: 122.0, to: 131.0, text: 'وبجانب التطبيق، طورنا Super Admin Dashboard لمتابعة التيمات لحظياً وإرسال إشعارات جماعية عبر FCM وWorkManager.' }
+        ]
+      },
+      {
+        id: 15,
+        start: 131.0,
+        end: 145.0,
+        img: './teamseat_assets/01_splash.png',
+        motionMode: 'download-cta',
+        badge: '15 / 15 • Stack Mates والتحميل',
+        headline: 'TeamSeat.. مكانك في الفريق مستنيك',
+        subline: 'شغل فريق Stack Mates — جرّب التطبيق الآن من اللينك الموجود في البوست!',
+        chips: ['Stack Mates', 'APK Ready', 'Link in Post 👇'],
+        ambient: ['rgba(31, 163, 155, 0.30)', 'rgba(14, 165, 233, 0.20)'],
+        tilt: 'rotateY(0deg) rotateX(0deg) scale(1.02)',
+        focus: { scale: 1.04, origin: '50% 45%' },
+        sfxOnEnter: 'chime',
+        callouts: [],
+        captions: [
+          { from: 131.0, to: 138.0, text: 'المشروع ده شغل فريق Stack Mates علشان نحول مشكلة متكررة في الكلية لحل عملي متكامل.' },
+          { from: 138.0, to: 145.0, text: 'لو حابين تجربوا التطبيق، هتلاقوا لينك التحميل موجود في البوست، ومستنيين رأيكم. Team Seat... مكانك في الفريق مستنيك.' }
+        ]
+      }
+    ];
+
+    const TOTAL_DURATION = 145.0;
+    (() => {
+      // Auto-align every scene & caption proportionally to its exact word count
+      // so speaking pace stays steady (~2.3 words/sec) without racing or lagging.
+      const totalWords = SCENES.reduce((acc, s) =>
+        acc + s.captions.reduce((a, c) => a + c.text.split(/\s+/).filter(Boolean).length, 0), 0);
+      let cursorT = 0;
+      SCENES.forEach((s) => {
+        const sWords = s.captions.reduce((a, c) => a + c.text.split(/\s+/).filter(Boolean).length, 0);
+        const sDur = (sWords / totalWords) * TOTAL_DURATION;
+        const oldStart = s.start;
+        const oldDur = Math.max(0.5, s.end - s.start);
+        s.start = cursorT;
+        s.end = cursorT + sDur;
+        let capCursor = s.start;
+        s.captions.forEach((c) => {
+          const cWords = c.text.split(/\s+/).filter(Boolean).length;
+          const cDur = (cWords / Math.max(1, sWords)) * sDur;
+          c.from = capCursor;
+          c.to = capCursor + cDur;
+          capCursor += cDur;
+        });
+        if (s.tap) {
+          const ratio = Math.max(0.15, Math.min(0.85, (s.tap.at - oldStart) / oldDur));
+          s.tap.at = s.start + ratio * sDur;
+        }
+        s.callouts.forEach((co) => {
+          const ratio = Math.max(0.05, Math.min(0.75, (co.at - oldStart) / oldDur));
+          co.at = s.start + ratio * sDur;
+        });
+        cursorT += sDur;
+      });
+    })();
+
+    const phoneScreen = document.getElementById('phoneScreen');
+    const phoneRig = document.getElementById('phoneRig');
+    const phoneSheen = document.getElementById('phoneSheen');
+    const inAppToast = document.getElementById('inAppToast');
+    const svgStoryBox = document.getElementById('svgStoryBox');
+    const motionStage = document.getElementById('motionStage');
+    const eqBars = Array.from(document.querySelectorAll('#eqBars .eq-bar'));
+    const fxCanvas = document.getElementById('fxCanvas');
+    const stageBackdrop = document.getElementById('stageBackdrop');
+    const scenePill = document.getElementById('scenePill');
+    const sceneBadgeText = document.getElementById('sceneBadgeText');
+    const headlineEl = document.getElementById('headlineEl');
+    const sublineEl = document.getElementById('sublineEl');
+    const techChips = document.getElementById('techChips');
+    const calloutsCol = document.getElementById('calloutsCol');
+    const captionBox = document.getElementById('captionBox');
+    const tapCursor = document.getElementById('tapCursor');
+    const timelineFill = document.getElementById('timelineFill');
+    const recProgressFill = document.getElementById('recProgressFill');
+    const timelineTrack = document.getElementById('timelineTrack');
+    const timeReadout = document.getElementById('timeReadout');
+    const playBtn = document.getElementById('playBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const sceneDots = document.getElementById('sceneDots');
+    const sfxToggleBtn = document.getElementById('sfxToggleBtn');
+    const ttsToggleBtn = document.getElementById('ttsToggleBtn');
+    const audioInput = document.getElementById('audioInput');
+    const voiceAudio = document.getElementById('voiceAudio');
+    const audioStatusTag = document.getElementById('audioStatusTag');
+    const recordModeBtn = document.getElementById('recordModeBtn');
+    const recHint = document.getElementById('recHint');
+    const scriptBtn = document.getElementById('scriptBtn');
+    const scriptModal = document.getElementById('scriptModal');
+    const scriptPreview = document.getElementById('scriptPreview');
+    const copyScriptBtn = document.getElementById('copyScriptBtn');
+    const closeScriptBtn = document.getElementById('closeScriptBtn');
+
+    // Preload all screenshot <img> layers inside phoneScreen
+    const imgElements = SCENES.map((s) => {
+      const img = document.createElement('img');
+      img.src = s.img;
+      img.className = 'screen-img';
+      img.alt = s.badge;
+      phoneScreen.insertBefore(img, tapCursor);
+      return img;
+    });
+
+    // Build clickable scene dots
+    SCENES.forEach((s, idx) => {
+      const dot = document.createElement('button');
+      dot.className = 'scene-dot';
+      dot.textContent = idx + 1;
+      dot.title = s.badge;
+      dot.onclick = () => seekTo(s.start + 0.02);
+      sceneDots.appendChild(dot);
+    });
+
+    // Populate script modal
+    const fullNarrationText = SCENES.map((s) =>
+      s.captions.map((c) => c.text).join(' ')
+    ).join('\n\n');
+    scriptPreview.textContent = SCENES.map(
+      (s) => `[${s.start.toFixed(1)}s - ${s.end.toFixed(1)}s] ${s.badge}\n${s.captions.map(c => c.text).join(' ')}`
+    ).join('\n\n');
+
+    copyScriptBtn.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(fullNarrationText);
+        copyScriptBtn.textContent = '✓ تم النسخ!';
+        setTimeout(() => (copyScriptBtn.textContent = '📋 نسخ النص كامل'), 1800);
+      } catch (_) {}
+    };
+
+    scriptBtn.onclick = () => scriptModal.classList.add('open');
+    closeScriptBtn.onclick = () => scriptModal.classList.remove('open');
+    scriptModal.onclick = (e) => {
+      if (e.target === scriptModal) scriptModal.classList.remove('open');
+    };
+
+    // Synthesized Web Audio SFX (Tap, Whoosh, Chime)
+    let audioCtx = null;
+    let sfxEnabled = true;
+
+    function ensureAudioCtx() {
+      if (!sfxEnabled) return null;
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playSfx(type) {
+      const ctx = ensureAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      if (type === 'tap') {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.065);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      } else if (type === 'whoosh') {
+        const bufferSize = ctx.sampleRate * 0.16;
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+        const noise = ctx.createBufferSource();
+        noise.buffer = buffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(400, now);
+        filter.frequency.exponentialRampToValueAtTime(1600, now + 0.14);
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        noise.connect(filter).connect(gain).connect(ctx.destination);
+        noise.start(now);
+      } else if (type === 'chime') {
+        [523.25, 659.25, 783.99].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + i * 0.055);
+          gain.gain.setValueAtTime(0.001, now + i * 0.055);
+          gain.gain.linearRampToValueAtTime(0.08, now + i * 0.055 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.055 + 0.45);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(now + i * 0.055);
+          osc.stop(now + i * 0.055 + 0.5);
+        });
+      }
+    }
+
+    sfxToggleBtn.onclick = () => {
+      sfxEnabled = !sfxEnabled;
+      sfxToggleBtn.classList.toggle('active-toggle', sfxEnabled);
+      sfxToggleBtn.textContent = sfxEnabled ? '🔊 المؤثرات: شغالة' : '🔇 المؤثرات: مكتومة';
+    };
+
+    // Optional Browser TTS preview
+    let ttsEnabled = false;
+    function getArabicVoice() {
+      const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+      return voices.find((v) => /shakir/i.test(v.name)) ||
+             voices.find((v) => v.lang.toLowerCase().startsWith('ar-eg')) ||
+             voices.find((v) => v.lang.toLowerCase().startsWith('ar'));
+    }
+
+    function speakEgyptian(text) {
+      if (!ttsEnabled || hasCustomAudio || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const arVoice = getArabicVoice();
+        if (!arVoice) {
+          audioStatusTag.style.color = '#f59e0b';
+          audioStatusTag.textContent = '• ⚠️ افتح الصفحة في Microsoft Edge لصوت مصري أو حمّل MP3';
+          return;
+        }
+        const u = new SpeechSynthesisUtterance(text);
+        u.voice = arVoice;
+        u.lang = arVoice.lang || 'ar-EG';
+        u.rate = 0.96;
+        u.pitch = 0.98;
+        window.speechSynthesis.speak(u);
+      } catch (_) {}
+    }
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => {
+        if (ttsEnabled && getArabicVoice()) {
+          audioStatusTag.style.color = '#2dd4bf';
+          audioStatusTag.textContent = `• 🗣️ ${getArabicVoice().name}`;
+        }
+      };
+    }
+
+    ttsToggleBtn.onclick = () => {
+      ttsEnabled = !ttsEnabled;
+      ttsToggleBtn.classList.toggle('active-toggle', ttsEnabled);
+      ttsToggleBtn.textContent = ttsEnabled ? '🗣️ صوت تجريبي: شغال' : '🗣️ صوت تجريبي';
+      if (ttsEnabled) {
+        const arVoice = getArabicVoice();
+        if (!arVoice) {
+          audioStatusTag.style.color = '#f59e0b';
+          audioStatusTag.textContent = '• ⚠️ Chrome مفيهوش صوت عربي — افتح في Microsoft Edge أو ارفع MP3';
+        } else {
+          audioStatusTag.style.color = '#2dd4bf';
+          audioStatusTag.textContent = `• 🗣️ ${arVoice.name}`;
+        }
+      } else if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+
+    // Custom ElevenLabs MP3 audio loader (+ drag & drop)
+    let hasCustomAudio = false;
+    function loadAudioFile(file) {
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      voiceAudio.src = url;
+      hasCustomAudio = true;
+      ttsEnabled = false;
+      ttsToggleBtn.classList.remove('active-toggle');
+      ttsToggleBtn.textContent = '🗣️ صوت تجريبي';
+      audioStatusTag.style.color = '#2dd4bf';
+      audioStatusTag.textContent = `• 🎙️ متزامن مع: ${file.name}`;
+      seekTo(0);
+    }
+
+    audioInput.onchange = (e) => loadAudioFile(e.target.files?.[0]);
+    document.body.ondragover = (e) => e.preventDefault();
+    document.body.ondrop = (e) => {
+      e.preventDefault();
+      const f = e.dataTransfer?.files?.[0];
+      if (f && f.type.startsWith('audio/')) loadAudioFile(f);
+    };
+
+    // Playback state engine
+    let isPlaying = false;
+    let currentTime = 0;
+    let lastRafMs = 0;
+    let activeSceneIndex = -1;
+    let activeCaptionKey = '';
+    let triggeredTapForScene = -1;
+    let triggeredToastForScene = -1;
+    let prevSceneIndex = -1;
+
+    function getSceneIndex(t) {
+      for (let i = 0; i < SCENES.length; i++) {
+        if (t >= SCENES[i].start && t < SCENES[i].end) return i;
+      }
+      return SCENES.length - 1;
+    }
+
+    // Isolate English tokens inside Arabic sentences so punctuation (? / () / !) never flips
+    function formatBidi(text) {
+      const esc = String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      return esc.replace(/([A-Za-z][A-Za-z0-9_.\-\/ ]*[A-Za-z0-9]|[A-Za-z0-9]{2,})/g, '<bdi dir="ltr">$1</bdi>');
+    }
+
+    function applyScene(index) {
+      const prevIdx = activeSceneIndex;
+      const scene = SCENES[index];
+      activeSceneIndex = index;
+      triggeredTapForScene = -1;
+      triggeredToastForScene = -1;
+      inAppToast.classList.remove('show');
+
+      // Ambient & Phone Tilt
+      document.documentElement.style.setProperty('--glow-a', scene.ambient[0]);
+      document.documentElement.style.setProperty('--glow-b', scene.ambient[1]);
+      phoneRig.style.transform = scene.tilt;
+
+      // Trigger glossy light sweep on scene enter
+      phoneSheen.classList.remove('sweep');
+      void phoneSheen.offsetWidth;
+      phoneSheen.classList.add('sweep');
+
+      // Build Motion Graphics Overlay & Self-Drawing SVG Story
+      buildMotionOverlay(scene);
+      buildSvgStory(scene);
+
+      // Slide/Flip between app screens like real Android navigation
+      imgElements.forEach((img, i) => {
+        img.classList.remove('exit-left');
+        if (i === index) {
+          img.style.transformOrigin = scene.focus.origin;
+          img.classList.remove('active');
+          void img.offsetWidth;
+          img.classList.add('active');
+          img.style.transform = `translateX(0) scale(${scene.focus.scale})`;
+        } else {
+          if (i === prevIdx) {
+            img.classList.add('exit-left');
+          }
+          img.classList.remove('active');
+          img.style.transform = '';
+        }
+      });
+
+      // Narrative transitions
+      scenePill.classList.remove('visible');
+      headlineEl.classList.remove('visible');
+      sublineEl.classList.remove('visible');
+      setTimeout(() => {
+        sceneBadgeText.textContent = scene.badge;
+        headlineEl.setAttribute('dir', 'auto');
+        headlineEl.innerHTML = formatBidi(scene.headline);
+        sublineEl.setAttribute('dir', 'auto');
+        sublineEl.innerHTML = formatBidi(scene.subline);
+        techChips.innerHTML = '';
+        scene.chips.forEach((c, idx) => {
+          const el = document.createElement('span');
+          el.className = 'tech-chip';
+          el.setAttribute('dir', 'auto');
+          el.textContent = c;
+          techChips.appendChild(el);
+          setTimeout(() => el.classList.add('visible'), 110 + idx * 70);
+        });
+        scenePill.classList.add('visible');
+        headlineEl.classList.add('visible');
+        sublineEl.classList.add('visible');
+      }, 90);
+
+      // Build Callouts container (revealed via timeline)
+      calloutsCol.innerHTML = '';
+      scene.callouts.forEach((co, cIdx) => {
+        const card = document.createElement('div');
+        card.className = 'callout-card';
+        card.dataset.at = String(co.at);
+        card.innerHTML = `
+          <div class="callout-icon">${co.icon}</div>
+          <div>
+            <div class="callout-title" dir="auto">${formatBidi(co.title)}</div>
+            <div class="callout-desc" dir="auto">${formatBidi(co.desc)}</div>
+          </div>
+        `;
+        calloutsCol.appendChild(card);
+      });
+
+      // Update scene dots
+      Array.from(sceneDots.children).forEach((d, i) => {
+        d.classList.toggle('active', i === index);
+      });
+
+      tapCursor.classList.remove('show', 'tapping');
+
+      if (isPlaying) {
+        playSfx(scene.sfxOnEnter || 'whoosh');
+      }
+    }
+
+    function updateCaptionsAndEvents(t, scene, sceneIdx) {
+      // Reveal ONLY the single latest callout at a time (clean video-edit feel)
+      const cards = Array.from(calloutsCol.children);
+      let latestIdx = -1;
+      cards.forEach((card, i) => {
+        const at = parseFloat(card.dataset.at || '0');
+        if (t >= at) latestIdx = i;
+      });
+      const hasMotion = Boolean(scene.motionMode);
+      calloutsCol.style.display = hasMotion ? 'none' : 'flex';
+      cards.forEach((card, i) => {
+        card.classList.toggle('current-one', !hasMotion && i === latestIdx);
+        card.classList.toggle('visible', !hasMotion && i === latestIdx);
+      });
+
+      // Trigger simulated finger tap at scheduled moment
+      if (scene.tap && t >= scene.tap.at && triggeredTapForScene !== sceneIdx) {
+        triggeredTapForScene = sceneIdx;
+        tapCursor.style.left = `${scene.tap.x}%`;
+        tapCursor.style.top = `${scene.tap.y}%`;
+        tapCursor.classList.remove('tapping');
+        tapCursor.classList.add('show');
+        void tapCursor.offsetWidth;
+        tapCursor.classList.add('tapping');
+        if (isPlaying) playSfx('tap');
+        setTimeout(() => tapCursor.classList.remove('show', 'tapping'), 800);
+      }
+
+      // Calm, readable phrase captions (12-14 words max) with smooth word highlight sweep
+      let cap = scene.captions.find((c) => t >= c.from && t < c.to);
+      if (!cap) cap = scene.captions[scene.captions.length - 1];
+
+      const allWords = cap.text.split(' ').filter(Boolean);
+      const CHUNK_SIZE = 14;
+      const totalChunks = Math.max(1, Math.ceil(allWords.length / CHUNK_SIZE));
+      const capDur = Math.max(0.8, cap.to - cap.from);
+      const capProgress = Math.max(0, Math.min(0.9999, (t - cap.from) / capDur));
+      const chunkIdx = Math.min(totalChunks - 1, Math.floor(capProgress * totalChunks));
+      const chunkWords = allWords.slice(chunkIdx * CHUNK_SIZE, (chunkIdx + 1) * CHUNK_SIZE);
+      const chunkStart = cap.from + (chunkIdx / totalChunks) * capDur;
+      const chunkEnd = cap.from + ((chunkIdx + 1) / totalChunks) * capDur;
+      const key = `${scene.id}_${cap.from}_c${chunkIdx}`;
+
+      if (activeCaptionKey !== key) {
+        activeCaptionKey = key;
+        captionBox.innerHTML = '';
+        chunkWords.forEach((w) => {
+          const span = document.createElement('span');
+          span.className = 'caption-word';
+          span.setAttribute('dir', 'auto');
+          span.innerHTML = formatBidi(w);
+          captionBox.appendChild(span);
+        });
+        if (isPlaying && chunkIdx === 0) speakEgyptian(cap.text);
+      }
+
+      const wordEls = Array.from(captionBox.children);
+      if (wordEls.length > 0) {
+        const progress = Math.max(0, Math.min(1, (t - chunkStart) / Math.max(0.5, chunkEnd - chunkStart)));
+        const activeWordIdx = Math.min(wordEls.length - 1, Math.floor(progress * wordEls.length));
+        wordEls.forEach((el, idx) => {
+          el.classList.toggle('revealed', idx <= activeWordIdx);
+          el.classList.toggle('spoken', idx < activeWordIdx);
+          el.classList.toggle('active', idx === activeWordIdx);
+        });
+      }
+      // Live simulated in-app toast notifications so it feels like a live running app
+      const TOAST_EVENTS = {
+        2: { at: 19.0, icon: '🔐', text: 'تم تسجيل الدخول بنجاح بحسابك الجامعي!' },
+        6: { at: 49.0, icon: '💺', text: 'تم إرسال طلب حجز مقعد Android Developer' },
+        9: { at: 76.5, icon: '✅', text: 'تم قبولك! وإلغاء باقي طلباتك تلقائياً' },
+        10: { at: 86.5, icon: '🎙️', text: 'رسالة صوتية جديدة من قائد الفريق...' },
+        12: { at: 101.5, icon: '📄', text: 'تم حفظ TeamSeat_Report.pdf في Downloads' },
+        14: { at: 125.0, icon: '📢', text: 'تم إرسال الإشعار الجماعي لجميع الطلبة' }
+      };
+      const toastCfg = TOAST_EVENTS[scene.id];
+      if (toastCfg && t >= toastCfg.at && triggeredToastForScene !== sceneIdx) {
+        triggeredToastForScene = sceneIdx;
+        inAppToast.innerHTML = `<span style="font-size:16px;">${toastCfg.icon}</span><span>${toastCfg.text}</span>`;
+        inAppToast.classList.add('show');
+        if (isPlaying) playSfx('chime');
+        setTimeout(() => inAppToast.classList.remove('show'), 3600);
+      }
+
+      updateMotionOverlay(t, scene);
+      updateSvgStory(t, scene);
+    }
+
+    function buildSvgStory(scene) {
+      svgStoryBox.innerHTML = '';
+      svgStoryBox.classList.remove('active');
+      if (!scene.motionMode) return;
+
+      if (scene.motionMode === 'chaos-vs-order') {
+        svgStoryBox.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:800;color:#5eead4;">
+            <span>🎨 القصة بالرسم التفاعلي</span>
+            <span id="svgPhaseTag" class="mg-badge">1. فوضى الجروبات</span>
+          </div>
+          <svg viewBox="0 0 340 128" style="width:100%;height:auto;overflow:visible;">
+            <!-- Chaos Group: 3 drawn stick people + tangled lines (erased at t=17.5s) -->
+            <g id="svgChaosGroup">
+              <!-- Person 1 -->
+              <circle class="svg-draw" data-at="0.0" cx="55" cy="34" r="11" fill="none" stroke="#f87171" stroke-width="2.5"/>
+              <path class="svg-draw" data-at="0.0" d="M55 45 L55 76 M38 58 L72 58 M55 76 L42 102 M55 76 L68 102" fill="none" stroke="#f87171" stroke-width="2.5" stroke-linecap="round"/>
+              <!-- Person 2 -->
+              <circle class="svg-draw" data-at="1.2" cx="170" cy="34" r="11" fill="none" stroke="#fbbf24" stroke-width="2.5"/>
+              <path class="svg-draw" data-at="1.5" d="M170 45 L170 76 M153 58 L187 58 M170 76 L157 102 M170 76 L183 102" fill="none" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>
+              <!-- Person 3 -->
+              <circle class="svg-draw" data-at="2.5" cx="285" cy="34" r="11" fill="none" stroke="#f87171" stroke-width="2.5"/>
+              <path class="svg-draw" data-at="2.8" d="M285 45 L285 76 M268 58 L302 58 M285 76 L272 102 M285 76 L298 102" fill="none" stroke="#f87171" stroke-width="2.5" stroke-linecap="round"/>
+              <!-- Tangled Messy Chat Lines -->
+              <path class="svg-draw" data-at="4.0" d="M75 35 Q115 10 150 38 T265 30" fill="none" stroke="#ef4444" stroke-width="2" stroke-dasharray="5 5"/>
+              <path class="svg-draw" data-at="5.0" d="M72 68 Q125 98 158 64 T266 72" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="4 4"/>
+              <g class="svg-node" data-at="0.2"><rect x="86" y="10" width="56" height="20" rx="8" fill="rgba(239,68,68,0.28)" stroke="#f87171"/><text x="114" y="24" fill="#fecaca" font-size="10" text-anchor="middle" font-family="Cairo">فين التيم؟</text></g>
+              <g class="svg-node" data-at="3.2"><rect x="196" y="76" width="66" height="20" rx="8" fill="rgba(245,158,11,0.28)" stroke="#fbbf24"/><text x="229" y="90" fill="#fde68a" font-size="10" text-anchor="middle" font-family="Cairo">الرسالة ضاعت!</text></g>
+            </g>
+            <!-- Clean TeamSeat Network (Drawn after chaos is erased at t=6.5s) -->
+            <g id="svgOrderGroup">
+              <circle class="svg-draw" data-at="6.8" cx="170" cy="64" r="46" fill="none" stroke="#2dd4bf" stroke-width="2.4" stroke-dasharray="6 4"/>
+              <g class="svg-node" data-at="7.2"><circle cx="170" cy="64" r="18" fill="rgba(13,148,136,0.35)" stroke="#2dd4bf" stroke-width="2"/><text x="170" y="69" font-size="16" text-anchor="middle">🪑</text></g>
+              <g class="svg-node" data-at="8.0"><circle cx="170" cy="18" r="13" fill="#0f2933" stroke="#38bdf8" stroke-width="2"/><text x="170" y="22" font-size="11" text-anchor="middle">👨‍💻</text></g>
+              <g class="svg-node" data-at="8.8"><circle cx="216" cy="64" r="13" fill="#0f2933" stroke="#22c55e" stroke-width="2"/><text x="216" y="68" font-size="11" text-anchor="middle">👩‍💻</text></g>
+              <g class="svg-node" data-at="9.6"><circle cx="170" cy="110" r="13" fill="#0f2933" stroke="#a855f7" stroke-width="2"/><text x="170" y="114" font-size="11" text-anchor="middle">🎨</text></g>
+              <g class="svg-node" data-at="10.4"><circle cx="124" cy="64" r="13" fill="#0f2933" stroke="#f59e0b" stroke-width="2"/><text x="124" y="68" font-size="11" text-anchor="middle">⚙️</text></g>
+            </g>
+          </svg>
+        `;
+      } else if (scene.motionMode === 'race-condition') {
+        svgStoryBox.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:800;color:#5eead4;">
+            <span>⚔️ محاكاة الـ Race Condition</span>
+            <span class="mg-badge">Firestore Transaction</span>
+          </div>
+          <svg viewBox="0 0 340 120" style="width:100%;height:auto;overflow:visible;">
+            <g class="svg-node" data-at="106.5"><circle cx="48" cy="34" r="13" fill="#0f2933" stroke="#38bdf8" stroke-width="2"/><text x="48" y="38" font-size="12" text-anchor="middle">👨‍💻</text><text x="48" y="58" fill="#bae6fd" font-size="9.5" text-anchor="middle" font-family="Cairo">طالب 1</text></g>
+            <g class="svg-node" data-at="107.0"><circle cx="48" cy="88" r="13" fill="#0f2933" stroke="#f59e0b" stroke-width="2"/><text x="48" y="92" font-size="12" text-anchor="middle">👩‍💻</text><text x="48" y="112" fill="#fde68a" font-size="9.5" text-anchor="middle" font-family="Cairo">طالب 2</text></g>
+            <path class="svg-draw" data-at="108.5" d="M66 34 L145 55" fill="none" stroke="#38bdf8" stroke-width="2.5"/>
+            <path class="svg-draw" data-at="109.0" d="M66 88 L145 65" fill="none" stroke="#f59e0b" stroke-width="2.5"/>
+            <g class="svg-node" data-at="111.0"><rect x="148" y="36" width="54" height="48" rx="12" fill="rgba(13,148,136,0.32)" stroke="#2dd4bf" stroke-width="2"/><text x="175" y="64" font-size="18" text-anchor="middle">🛡️</text></g>
+            <path class="svg-draw" data-at="113.5" d="M204 54 L272 34" fill="none" stroke="#22c55e" stroke-width="2.5"/>
+            <path class="svg-draw" data-at="114.5" d="M204 68 L272 88" fill="none" stroke="#ef4444" stroke-width="2" stroke-dasharray="4 4"/>
+            <g class="svg-node" data-at="115.0"><rect x="274" y="20" width="56" height="24" rx="8" fill="rgba(34,197,94,0.22)" stroke="#22c55e"/><text x="302" y="36" fill="#bbf7d0" font-size="10" text-anchor="middle" font-family="Cairo">✅ حُجز</text></g>
+            <g class="svg-node" data-at="116.0"><rect x="274" y="76" width="56" height="24" rx="8" fill="rgba(239,68,68,0.20)" stroke="#ef4444"/><text x="302" y="92" fill="#fecaca" font-size="10" text-anchor="middle" font-family="Cairo">❌ محجوز</text></g>
+          </svg>
+        `;
+      }
+    }
+
+    function updateSvgStory(t, scene) {
+      if (!svgStoryBox.innerHTML) {
+        svgStoryBox.classList.remove('active');
+        return;
+      }
+      svgStoryBox.classList.add('active');
+
+      if (scene.motionMode === 'chaos-vs-order') {
+        const phaseTag = document.getElementById('svgPhaseTag');
+        const chaosGroup = document.getElementById('svgChaosGroup');
+        const isOrderPhase = t >= 6.5;
+        if (phaseTag) phaseTag.textContent = isOrderPhase ? '2. نظام Team Seat ✨' : '1. فوضى الجروبات 💬';
+        if (chaosGroup) {
+          chaosGroup.querySelectorAll('.svg-draw, .svg-node').forEach((el) => {
+            if (isOrderPhase) {
+              el.classList.add('erased');
+              el.classList.remove('pop', 'drawn');
+            } else {
+              el.classList.remove('erased');
+            }
+          });
+        }
+      }
+
+      svgStoryBox.querySelectorAll('.svg-draw').forEach((el) => {
+        const at = parseFloat(el.dataset.at || '0');
+        if (el.classList.contains('erased')) return;
+        el.classList.toggle('drawn', t >= at);
+      });
+      svgStoryBox.querySelectorAll('.svg-node').forEach((el) => {
+        const at = parseFloat(el.dataset.at || '0');
+        if (el.classList.contains('erased')) return;
+        el.classList.toggle('pop', t >= at);
+      });
+    }
+
+    function buildMotionOverlay(scene) {
+      motionStage.innerHTML = '';
+      motionStage.classList.remove('active');
+      motionStage.style.alignItems = 'center';
+      motionStage.style.paddingBottom = '0px';
+
+      if (!scene.motionMode) return;
+
+      if (scene.motionMode === 'chaos-vs-order') {
+        motionStage.innerHTML = `
+          <div class="mg-card">
+            <div class="mg-title"><span>⚡ قبل وبعد <bdi dir="ltr">TeamSeat</bdi></span><span class="mg-badge">المقارنة</span></div>
+            <div class="chaos-bubble" data-at="0.0" dir="auto"><span>💬 جروب الدفعة</span><span>${formatBidi('«حد ناقصه Backend؟»')}</span></div>
+            <div class="chaos-bubble" data-at="4.5" dir="auto"><span>⏳ تيليجرام الدفعة</span><span>الرسالة ضاعت وسط الشات!</span></div>
+            <div class="order-banner" data-at="15.5" dir="auto">✨ بعد <bdi dir="ltr">TeamSeat</bdi>: منصة واحدة تنظم التيمات والمقاعد لحظياً ✨</div>
+          </div>
+        `;
+      } else if (scene.motionMode === 'seat-legend') {
+        motionStage.style.alignItems = 'flex-end';
+        motionStage.style.paddingBottom = '18px';
+        motionStage.innerHTML = `
+          <div class="mg-card" style="padding:13px 15px;gap:8px;">
+            <div class="mg-title" style="font-size:13.5px;"><span>🎨 دليل ألوان المقاعد التفاعلي</span><span class="mg-badge">4 حالات</span></div>
+            <div class="legend-grid">
+              <div class="legend-item"><span class="legend-dot" style="background:#22c55e;color:#22c55e;"></span><span>أخضر: متاح للحجز</span></div>
+              <div class="legend-item"><span class="legend-dot" style="background:#f59e0b;color:#f59e0b;"></span><span>أصفر: بانتظار الموافقة</span></div>
+              <div class="legend-item"><span class="legend-dot" style="background:#38bdf8;color:#38bdf8;"></span><span>أزرق: مقعد محجوز</span></div>
+              <div class="legend-item"><span class="legend-dot" style="background:#a855f7;color:#a855f7;"></span><span>بنفسجي: مقعدك أنت</span></div>
+            </div>
+          </div>
+        `;
+      } else if (scene.motionMode === 'fairness-rule') {
+        motionStage.style.alignItems = 'flex-end';
+        motionStage.style.paddingBottom = '22px';
+        motionStage.innerHTML = `
+          <div class="mg-card" style="padding:14px 16px;gap:9px;">
+            <div class="mg-title"><span>⚖️ نظام العدالة ومنع التعطيل</span><span class="mg-badge">Auto-Queue</span></div>
+            <div class="tx-step" data-at="55.5"><span>3️⃣</span><span><b>حد أقصى 3 طلبات معلقة</b> لكل طالب في نفس الوقت</span></div>
+            <div class="tx-step" data-at="60.0"><span>⏳</span><span><b>مهلة 48 ساعة</b> — يتلغي الطلب تلقائياً لو القائد ماردش</span></div>
+          </div>
+        `;
+      } else if (scene.motionMode === 'tech-stack') {
+        motionStage.innerHTML = `
+          <div class="mg-card">
+            <div class="mg-title"><span>⚙️ البنية التقنية للتطبيق</span><span class="mg-badge">Real-Time</span></div>
+            <div class="tx-step" data-at="208.0"><span>🤖</span><span><b>Kotlin + Jetpack Compose</b> — واجهات Native سريعة</span></div>
+            <div class="tx-step" data-at="214.0"><span>🔥</span><span><b>Cloud Firestore</b> — قاعدة بيانات سحابية لحظية</span></div>
+            <div class="tx-step" data-at="219.0"><span>🌊</span><span><b>Kotlin Flow Listeners</b> — تحديث الشاشات تلقائياً بلا Refresh</span></div>
+          </div>
+        `;
+      } else if (scene.motionMode === 'race-condition') {
+        motionStage.innerHTML = `
+          <div class="mg-card">
+            <div class="mg-title"><span>🛡️ حماية التزامن والـ Race Condition</span><span class="mg-badge">Backend Lock</span></div>
+            <div class="tx-step" data-at="227.5"><span>⚡</span><span>طالبان ضغطوا على نفس المقعد في نفس اللحظة!</span></div>
+            <div class="tx-step" data-at="232.0"><span>🔒</span><span><b>Firestore Transaction</b> — قفل ذري يقبل طالب واحد فقط</span></div>
+            <div class="tx-step" data-at="239.0"><span>📦</span><span><b>Batch Writes</b> — قبول العضو + إلغاء باقي طلباته معاً</span></div>
+            <div class="tx-step" data-at="248.5"><span>🛡️</span><span><b>Security Rules</b> — منع أي تعديل غير مصرح به على السيرفر</span></div>
+          </div>
+        `;
+      } else if (scene.motionMode === 'stack-mates') {
+        motionStage.innerHTML = `
+          <div class="mg-card" style="width:min(440px,94vw);">
+            <div class="mg-title"><span>👥 فريق التطوير Stack Mates</span><span class="mg-badge">6 Members</span></div>
+            <div class="team-grid">
+              <div class="member-card" data-at="297.0"><div class="member-name">يوسف محمد البسيوني</div><div class="member-role">Team Leader, Backend & Admin</div></div>
+              <div class="member-card" data-at="302.0"><div class="member-name">خالد محمد السعيد</div><div class="member-role">Home, Search & Projects</div></div>
+              <div class="member-card" data-at="306.5"><div class="member-name">حسام الجوهري</div><div class="member-role">Profile, Requests & Alerts</div></div>
+              <div class="member-card" data-at="311.5"><div class="member-name">إسراء محمد أحمد</div><div class="member-role">Team Creation & Seat Map</div></div>
+              <div class="member-card" data-at="316.5"><div class="member-name">نها أحمد محمد</div><div class="member-role">Onboarding & Auth</div></div>
+              <div class="member-card" data-at="321.0"><div class="member-name">آلاء عصام حامد</div><div class="member-role">Workspace, Chat & Calendar</div></div>
+            </div>
+          </div>
+        `;
+      } else if (scene.motionMode === 'download-cta') {
+        motionStage.innerHTML = `
+          <div class="mg-card">
+            <div class="cta-box">
+              <div style="font-size:28px;margin-bottom:6px;">🪑📲</div>
+              <div style="font-size:17px;font-weight:900;color:#fff;">جرّب Team Seat على موبايلك دلوقتي</div>
+              <div style="font-size:13px;color:#99f6e4;margin-top:6px;">لينك تحميل التطبيق (APK) موجود في البوست 👇</div>
+              <div style="margin-top:10px;font-size:12px;font-weight:800;color:#fde68a;">Team Seat — مكانك في الفريق مستنيك</div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function updateMotionOverlay(t, scene) {
+      // Never stack motionStage on top of svgStoryBox — show one clean focus at a time
+      const hasSvg = Boolean(svgStoryBox.innerHTML);
+      if (!scene.motionMode || hasSvg) {
+        motionStage.classList.remove('active');
+        return;
+      }
+
+      if (scene.motionMode === 'chaos-vs-order') {
+        const visible = t >= 0.0 && t <= 28.0;
+        motionStage.classList.toggle('active', visible);
+        motionStage.querySelectorAll('.chaos-bubble, .order-banner').forEach((el) => {
+          const at = parseFloat(el.dataset.at || '0');
+          el.classList.toggle('show', t >= at);
+        });
+      } else if (scene.motionMode === 'seat-legend') {
+        motionStage.classList.toggle('active', t >= 43.0 && t <= 54.5);
+      } else if (scene.motionMode === 'fairness-rule' || scene.motionMode === 'tech-stack' || scene.motionMode === 'race-condition') {
+        motionStage.classList.add('active');
+        motionStage.querySelectorAll('.tx-step').forEach((el) => {
+          const at = parseFloat(el.dataset.at || '0');
+          el.classList.toggle('lit', t >= at);
+        });
+      } else if (scene.motionMode === 'stack-mates') {
+        motionStage.classList.toggle('active', t >= 292.0);
+        motionStage.querySelectorAll('.member-card').forEach((el) => {
+          const at = parseFloat(el.dataset.at || '0');
+          el.classList.toggle('active', t >= at);
+        });
+      } else if (scene.motionMode === 'download-cta') {
+        motionStage.classList.toggle('active', t >= 136.0);
+      }
+    }
+
+    // Floating Particle Constellation FX Canvas
+    (function initFxCanvas() {
+      const ctx = fxCanvas.getContext('2d');
+      let w = 0, h = 0;
+      const pts = Array.from({ length: 46 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        vx: (Math.random() - 0.5) * 0.00028,
+        vy: (Math.random() - 0.5) * 0.00028,
+        r: 1.3 + Math.random() * 2.1
+      }));
+
+      function resize() {
+        w = fxCanvas.width = window.innerWidth;
+        h = fxCanvas.height = window.innerHeight;
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      function draw(now) {
+        ctx.clearRect(0, 0, w, h);
+        const speedMult = isPlaying ? 1.8 : 0.7;
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
+          p.x = (p.x + p.vx * speedMult + 1) % 1;
+          p.y = (p.y + p.vy * speedMult + 1) % 1;
+          const px = p.x * w, py = p.y * h;
+          ctx.beginPath();
+          ctx.arc(px, py, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(94, 234, 212, 0.35)';
+          ctx.fill();
+
+          for (let j = i + 1; j < pts.length; j++) {
+            const q = pts[j];
+            const dx = px - q.x * w;
+            const dy = py - q.y * h;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 145) {
+              ctx.beginPath();
+              ctx.moveTo(px, py);
+              ctx.lineTo(q.x * w, q.y * h);
+              ctx.strokeStyle = `rgba(45, 212, 191, ${(1 - dist / 145) * 0.14})`;
+              ctx.lineWidth = 1;
+              ctx.stroke();
+            }
+          }
+        }
+        requestAnimationFrame(draw);
+      }
+      requestAnimationFrame(draw);
+    })();
+
+    function updateEqBars(playing, nowMs) {
+      eqBars.forEach((bar, i) => {
+        if (!playing) {
+          bar.style.height = '4px';
+          return;
+        }
+        const wave = Math.sin(nowMs * 0.009 + i * 0.85) * 0.5 + 0.5;
+        const pulse = Math.cos(nowMs * 0.015 + i * 1.4) * 0.5 + 0.5;
+        bar.style.height = `${Math.round(4 + (wave * 0.65 + pulse * 0.35) * 14)}px`;
+      });
+    }
+
+    function renderFrame(t) {
+      currentTime = Math.max(0, Math.min(TOTAL_DURATION, t));
+      const pct = (currentTime / TOTAL_DURATION) * 100;
+      timelineFill.style.width = `${pct}%`;
+      if (recProgressFill) recProgressFill.style.width = `${pct}%`;
+      timeReadout.textContent = `${currentTime.toFixed(1).padStart(5, '0')} / ${TOTAL_DURATION.toFixed(1)}s`;
+
+      const idx = getSceneIndex(currentTime);
+      if (idx !== activeSceneIndex) {
+        applyScene(idx);
+      }
+      updateCaptionsAndEvents(currentTime, SCENES[idx], idx);
+    }
+
+    let syncOffset = 0;
+    const captionToggleBtn = document.getElementById('captionToggleBtn');
+    const syncMinusBtn = document.getElementById('syncMinusBtn');
+    const syncPlusBtn = document.getElementById('syncPlusBtn');
+
+    captionToggleBtn.onclick = () => {
+      const hidden = document.body.classList.toggle('hide-captions');
+      captionToggleBtn.classList.toggle('active-toggle', !hidden);
+      captionToggleBtn.textContent = hidden ? '💬 الكابشن: مخفي [C]' : '💬 الكابشن [C]';
+    };
+
+    function adjustSync(delta) {
+      syncOffset = Math.max(-15, Math.min(15, +(syncOffset + delta).toFixed(1)));
+      audioStatusTag.style.color = '#fbbf24';
+      audioStatusTag.textContent = `• ⏱️ تزامن: ${syncOffset >= 0 ? '+' : ''}${syncOffset.toFixed(1)}s`;
+    }
+    syncMinusBtn.onclick = () => adjustSync(-0.5);
+    syncPlusBtn.onclick = () => adjustSync(+0.5);
+
+    function tick(nowMs) {
+      if (!isPlaying) return;
+      if (hasCustomAudio && !voiceAudio.paused) {
+        const audioDur = Number.isFinite(voiceAudio.duration) && voiceAudio.duration > 5
+          ? voiceAudio.duration
+          : TOTAL_DURATION;
+        const scaledTime = (voiceAudio.currentTime / audioDur) * TOTAL_DURATION;
+        renderFrame(scaledTime + syncOffset);
+        if (voiceAudio.ended) {
+          stopPlayback();
+          return;
+        }
+      } else {
+        const dt = Math.min(0.08, (nowMs - lastRafMs) / 1000);
+        lastRafMs = nowMs;
+        if (currentTime + dt >= TOTAL_DURATION) {
+          renderFrame(TOTAL_DURATION);
+          stopPlayback();
+          return;
+        }
+        renderFrame(currentTime + dt);
+      }
+      updateEqBars(true, nowMs);
+      requestAnimationFrame(tick);
+    }
+
+    function startPlayback() {
+      ensureAudioCtx();
+      if (currentTime >= TOTAL_DURATION - 0.15) {
+        currentTime = 0;
+        activeSceneIndex = -1;
+        activeCaptionKey = '';
+      }
+      isPlaying = true;
+      playBtn.textContent = '⏸ إيقاف مؤقت';
+      if (hasCustomAudio) {
+        const audioDur = Number.isFinite(voiceAudio.duration) && voiceAudio.duration > 5
+          ? voiceAudio.duration
+          : TOTAL_DURATION;
+        voiceAudio.currentTime = (currentTime / TOTAL_DURATION) * audioDur;
+        voiceAudio.play().catch(() => {});
+      }
+      lastRafMs = performance.now();
+      updateEqBars(true, lastRafMs);
+      requestAnimationFrame(tick);
+    }
+
+    function stopPlayback() {
+      isPlaying = false;
+      playBtn.textContent = '▶ تشغيل العرض';
+      if (hasCustomAudio) voiceAudio.pause();
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      updateEqBars(false, 0);
+    }
+
+    function seekTo(t) {
+      activeSceneIndex = -1;
+      activeCaptionKey = '';
+      renderFrame(t);
+      if (hasCustomAudio) {
+        const audioDur = Number.isFinite(voiceAudio.duration) && voiceAudio.duration > 5
+          ? voiceAudio.duration
+          : TOTAL_DURATION;
+        voiceAudio.currentTime = (currentTime / TOTAL_DURATION) * audioDur;
+      }
+    }
+
+    playBtn.onclick = () => (isPlaying ? stopPlayback() : startPlayback());
+    restartBtn.onclick = () => {
+      seekTo(0);
+      startPlayback();
+    };
+
+    timelineTrack.onclick = (e) => {
+      const rect = timelineTrack.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      seekTo(ratio * TOTAL_DURATION);
+    };
+
+    // Clean OBS / Win+G Recording Mode
+    function setRecordingMode(enabled) {
+      document.body.classList.toggle('recording', enabled);
+      if (enabled) {
+        recHint.classList.add('flash');
+        setTimeout(() => recHint.classList.remove('flash'), 2400);
+      }
+    }
+
+    recordModeBtn.onclick = () => setRecordingMode(!document.body.classList.contains('recording'));
+
+    window.addEventListener('keydown', (e) => {
+      if (scriptModal.classList.contains('open')) {
+        if (e.key === 'Escape') scriptModal.classList.remove('open');
+        return;
+      }
+      if (e.code === 'Space') {
+        e.preventDefault();
+        isPlaying ? stopPlayback() : startPlayback();
+      } else if (e.key.toLowerCase() === 'r' || e.key.toLowerCase() === 'h') {
+        setRecordingMode(!document.body.classList.contains('recording'));
+      } else if (e.key.toLowerCase() === 'c') {
+        captionToggleBtn.click();
+      } else if (e.key === 'ArrowUp') {
+        adjustSync(0.5);
+      } else if (e.key === 'ArrowDown') {
+        adjustSync(-0.5);
+      } else if (e.key === 'Escape') {
+        setRecordingMode(false);
+      } else if (e.key === '0') {
+        seekTo(0);
+      } else if (e.key === 'ArrowLeft') {
+        seekTo(SCENES[Math.min(SCENES.length - 1, Math.max(0, activeSceneIndex + 1))].start + 0.02);
+      } else if (e.key === 'ArrowRight') {
+        seekTo(SCENES[Math.max(0, activeSceneIndex - 1)].start + 0.02);
+      }
+    });
+
+    // Initialize first frame
+    renderFrame(0);
+  </script>
+</body>
+</html>
+
