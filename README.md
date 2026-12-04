@@ -44,17 +44,17 @@
 ### 1. البداية، تسجيل الدخول، والاستكشاف (Light & Dark Mode)
 | شاشة البداية | تسجيل الدخول | الرئيسية (الوضع الفاتح) | الرئيسية (الوضع الداكن) |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/01_splash.png" width="200" alt="Splash Screen" /> | <img src="docs/screenshots/02_login.jpg" width="200" alt="Login Screen" /> | <img src="docs/screenshots/03_home_light.jpg" width="200" alt="Home Light" /> | <img src="docs/screenshots/04_home_dark.jpg" width="200" alt="Home Dark" /> |
+| <img src="docs/screenshots/01_splash.png" width="200" alt="Splash Screen" /> | <img src="docs/screenshots/06_notifications.jpg" width="200" alt="Login Screen" /> | <img src="docs/screenshots/03_home_light.jpg" width="200" alt="Home Light" /> | <img src="docs/screenshots/08_calendar.jpg" width="200" alt="Home Dark" /> |
 
 ### 2. حجز المقاعد، الإشعارات، مساحة العمل، والتقويم
 | خريطة المقاعد (`Seat Map`) | مركز الإشعارات | مساحة عمل الفريق | تقويم الفريق |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/05_seat_map.jpg" width="200" alt="Interactive Seat Map" /> | <img src="docs/screenshots/06_notifications.jpg" width="200" alt="Notifications" /> | <img src="docs/screenshots/07_workspace.jpg" width="200" alt="Team Workspace" /> | <img src="docs/screenshots/08_calendar.jpg" width="200" alt="Team Calendar" /> |
+| <img src="docs/screenshots/05_seat_map.jpg" width="200" alt="Interactive Seat Map" /> | <img src="docs/screenshots/09_profile.jpg" width="200" alt="Notifications" /> | <img src="docs/screenshots/07_workspace.jpg" width="200" alt="Team Workspace" /> | <img src="docs/screenshots/02_login.jpg" width="200" alt="Team Calendar" /> |
 
 ### 3. الملف الشخصي ولوحة تحكم المسؤول (`Super Admin`)
 | الملف الشخصي | إدارة الفرق والمستخدمين | البث الجماعي للإشعارات |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/09_profile.jpg" width="200" alt="My Profile" /> | <img src="docs/screenshots/10_admin_teams.jpg" width="200" alt="Super Admin Teams" /> | <img src="docs/screenshots/11_admin_broadcast.jpg" width="200" alt="Admin Broadcast" /> |
+| <img src="docs/screenshots/04_home_dark.jpg" width="200" alt="My Profile" /> | <img src="docs/screenshots/10_admin_teams.jpg" width="200" alt="Super Admin Teams" /> | <img src="docs/screenshots/11_admin_broadcast.jpg" width="200" alt="Admin Broadcast" /> |
 
 ---
 
