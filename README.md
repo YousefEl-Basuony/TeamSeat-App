@@ -1,65 +1,104 @@
-# 💺 StackMates (RoleSpot) — نظام حجز مقاعد تيمات المشاريع
+# 💺 Team Seat — نظام حجز مقاعد فرق المشاريع
 
-> **An Android application that solves the chaos of university team formation using an interactive Cinema/Bus-style Seat Reservation System.**
+> **تطبيق Android مبني بلغة Kotlin وJetpack Compose ومربوط بـ Firebase، يحل فوضى تكوين فرق مشاريع التخرج والمواد الدراسية عبر نظام خريطة مقاعد تفاعلية (Cinema-Style Seat Map).**
 
 ![Android](https://img.shields.io/badge/Platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)
-![Room DB](https://img.shields.io/badge/Room%20Database-Local-FF6F00?style=for-the-badge&logo=sqlite&logoColor=white)
+![Firebase](https://img.shields.io/badge/Firebase-Auth%20%7C%20Firestore%20%7C%20FCM-FFCA28?style=for-the-badge&logo=firebase&logoColor=black)
 
 ---
 
 ## 📌 فكرة المشروع (Overview)
-يقضي التطبيق على عشوائية تكوين التيمات على جروبات الدفعة (سواء لمشاريع التخرج، السكاشن، أو المسابقات). بدلاً من البحث العشوائي، يقوم **قائد التيم (Team Leader)** بإنشاء مشروع وتحديد المقاعد الفارغة والتخصص المطلوب لكل مقعد (مثل: `1 Android`, `2 UI/UX`, `1 Backend`)، ويدخل الطلبة لاختيار وحجز المقعد المناسب لمهاراتهم تماماً مثل حجز مقاعد السينما أو الباص.
 
-### 🎯 المشكلة التي يحلها التطبيق:
-1. **للطلبة:** وضوح التيمات المتاحة، العدد الناقص في كل تيم، والتخصصات المطلوبة بالضبط.
-2. **لقائد التيم:** تنظيم طلبات الانضمام وقبول الشخص المناسب لكل تخصص بضغطة زر.
-3. **للمعيدين (Teaching Assistants):** استلام قوائم التيمات مكتملة ومنظمة بالأدوار جاهزة بدون تكرار أو نقص.
+يعالج **Team Seat** مشكلة عشوائية البحث عن فرق المشاريع داخل جروبات الدفعة. بدلاً من الرسائل المتكررة غير المنظمة، يقوم **قائد الفريق (Team Leader)** بإنشاء المشروع وتحديد عدد المقاعد والتخصص المطلوب لكل مقعد (مثل: `Android`, `Backend`, `Frontend`, `UI/UX`)، ويدخل الطلبة لاستعراض الفرق وحجز المقعد المناسب لمهاراتهم تماماً مثل حجز مقاعد السينما.
+
+### 🎯 المشكلة التي يحلها التطبيق
+- **للطلبة:** وضوح الفرق المتاحة، عدد المقاعد المتبقية، والتخصصات المطلوبة بدقة، مع متابعة حالة الطلبات لحظياً.
+- **لقائد الفريق:** مراجعة طلبات الانضمام مباشرة من الشاشة الرئيسية ومعاينة ملف الطالب وروابط `GitHub` و`LinkedIn` قبل القبول.
+- **للإشراف الأكاديمي (الدكتور / المعيد):** اعتماد وإغلاق الفريق عند اكتماله وتصدير كشف تسليم رسمي بصيغة **PDF** يتضمن بيانات المشروع والمشرفين وأعضاء الفريق.
 
 ---
 
 ## ✨ المميزات الأساسية (Key Features)
 
-* **💺 خريطة مقاعد تفاعلية (Interactive Seat Map):** عرض مقاعد التيم بـ 3 حالات واضحة:
-  * 🟢 **متاح (Available):** مقعد فارغ ينتظر طالباً بالتخصص المطلوب.
-  * 🟡 **قيد المراجعة (Pending):** طالب قامبطلب حجز المقعد وفي انتظار موافقة القائد.
-  * 🔵 **محجوز (Booked):** تم اعتماد الطالب وتثبيت المقعد باسمه رسمياً.
-* **🔄 وضع العرض التفاعلي للمناقشة (Live Demo Switcher Mode):**
-  * شريط علوي ذكي يسمح بالتبديل اللحظي بضغطة زر واحدة بين حساب **(أحمد - قائد التيم)** وحساب **(سارة - طالبة)** على نفس الجهاز لاستعراض دورة الحجز والقبول بالكامل أمام المعيد بدون الحاجة لسيرفر خارجي.
-* **📋 تصدير كشف التيم للمعيد (TA Sheet Export):** إمكانية عرض وتصدير جدول التيم النهائي شاملاً أسماء الطلبة وتخصصاتهم.
-* **⚡ العمل بالكامل بدون إنترنت (100% Offline-First):** يعتمد على قاعدة بيانات محلية سريعة مع تحديث لحظي للواجهات.
+- **💺 خريطة المقاعد التفاعلية (Interactive Seat Map):**
+  - 🟢 **متاح (`AVAILABLE`):** مقعد شاغر جاهز لتلقي الطلبات.
+  - 🟡 **قيد المراجعة (`PENDING`):** طلب حجز بانتظار قرار القائد (بحد أقصى **3 طلبات معلقة** للطالب وبمهلة **48 ساعة** تلقائية).
+  - 🔵 **محجوز (`BOOKED`):** مقعد معتمد باسم عضو الفريق (تُخفى أسماء الأعضاء عن غير المقبولين حفاظاً على الخصوصية).
+  - 🔒 **مقفل (`LOCKED`):** إغلاق الفريق نهائياً بعد اكتمال الأعضاء.
+- **⚡ القبول الموحد (`Atomic Batch Write`):** بمجرد قبول الطالب في مقعد، يتم تأكيد مقعده وإلغاء باقي طلباته المعلقة في الفرق الأخرى تلقائياً لفتحها لغيره.
+- **💬 مساحة عمل متكاملة للفريق (`Team Workspace`):**
+  - شات جماعي لحظي يدعم **الرسائل الصوتية (Voice Notes)**، وعلامات القراءة (**✓ / ✓✓**)، وصورة واسم المرسل.
+  - تقويم تفاعلي ديناميكي لمتابعة مواعيد المناقشات والتسليمات مع إشعار الأعضاء عند إضافة موعد جديد.
+  - روابط المشروع (`GitHub` و`Google Drive`) وأسماء الدكتور المشرف والمعيد مع تصنيف **تم تنفيذه** للمشاريع المكتملة.
+- **📄 تصدير كشف التسليم الرسمي (`PDF Export`):** توليد كشف PDF رسمي وحفظه مباشرة في مجلد `Downloads/TeamSeat` على الهاتف.
+- **🔔 نظام إشعارات ذكي وخلفي:** مركز إشعارات مصنّف (جديدة / سابقة + فلاتر حسب النوع)، مع دعم **FCM** ومزامنة خلفية عبر **WorkManager**.
+- **🌙 دعم كامل للوضع الليلي (`Dark Mode`) وتبديل الحسابات:** واجهة متجاوبة مريحة للعين مع إمكانية حفظ والتبديل بين أكثر من حساب.
+- **🛡️ لوحة تحكم المشرف (`Super Admin`) وحماية البيانات:** متابعة المستخدمين والفرق لحظياً، بث رسائل جماعية لكل المستخدمين، وتأمين قواعد البيانات عبر **Firestore Security Rules**.
 
 ---
 
-## 🛠️ التقنيات المستخدمة (Tech Stack & Architecture)
+## 📱 لقطات الشاشة (App Screenshots)
 
-* **Language:** Kotlin
-* **UI Framework:** Jetpack Compose (Material Design 3)
-* **Architecture:** MVVM (Model - View - ViewModel)
-* **Local Database:** Room Database (Single Source of Truth shared across Demo personas)
-* **Reactive State:** Kotlin Coroutines & `StateFlow` / `Flow`
-* **Navigation:** Compose Navigation / Voyager
+### 1. البداية، تسجيل الدخول، والاستكشاف (Light & Dark Mode)
+| شاشة البداية | تسجيل الدخول | الرئيسية (الوضع الفاتح) | الرئيسية (الوضع الداكن) |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/01_splash.png" width="200" alt="Splash Screen" /> | <img src="docs/screenshots/02_login.jpg" width="200" alt="Login Screen" /> | <img src="docs/screenshots/03_home_light.jpg" width="200" alt="Home Light" /> | <img src="docs/screenshots/04_home_dark.jpg" width="200" alt="Home Dark" /> |
 
----
+### 2. حجز المقاعد، الإشعارات، مساحة العمل، والتقويم
+| خريطة المقاعد (`Seat Map`) | مركز الإشعارات | مساحة عمل الفريق | تقويم الفريق |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/05_seat_map.jpg" width="200" alt="Interactive Seat Map" /> | <img src="docs/screenshots/06_notifications.jpg" width="200" alt="Notifications" /> | <img src="docs/screenshots/07_workspace.jpg" width="200" alt="Team Workspace" /> | <img src="docs/screenshots/08_calendar.jpg" width="200" alt="Team Calendar" /> |
 
-## 🎬 سيناريو التجربة السريعة (Demo Scenario)
-
-1. **بحساب أحمد (Leader):** إنشاء مشروع جديد وفتح **6 مقاعد** بتخصصات محددة.
-2. **التبديل بضغطة زر لحساب سارة (Student):** استعراض المقاعد الفارغة، اختيار مقعد `Android Developer`، والضغط على **"احجز المقعد"** (تتحول حالة المقعد إلى `Pending ⏳`).
-3. **العودة لحساب أحمد (Leader):** ظهور إشعار لحظي بطلب سارة، وعند الضغط على **"قبول ✅"** يتحول المقعد إلى `Booked` ويُغلق رسمياً باسم سارة.
-
----
-
-## 🗄️ هيكلة قاعدة البيانات المبدئية (Database Schema)
-
-* `TeamsTable`: (`teamId`, `projectName`, `category`, `leaderId`, `description`)
-* `SeatsTable`: (`seatId`, `teamId`, `roleName`, `status [AVAILABLE | PENDING | BOOKED]`, `applicantId`, `applicantName`)
+### 3. الملف الشخصي ولوحة تحكم المسؤول (`Super Admin`)
+| الملف الشخصي | إدارة الفرق والمستخدمين | البث الجماعي للإشعارات |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/09_profile.jpg" width="200" alt="My Profile" /> | <img src="docs/screenshots/10_admin_teams.jpg" width="200" alt="Super Admin Teams" /> | <img src="docs/screenshots/11_admin_broadcast.jpg" width="200" alt="Admin Broadcast" /> |
 
 ---
 
-## 🚀 خطوات التشغيل (Getting Started)
+## 🛠️ التقنيات وهندسة الباك إند (Tech Stack & Architecture)
 
-1. قم بعمل Clone للـ Repository:
+- **اللغة وواجهة المستخدم:** `Kotlin` + `Jetpack Compose` (`Material Design 3`).
+- **إدارة الحالة والتدفق اللحظي:** `Kotlin Coroutines` & `Flow` / `StateFlow`.
+- **المصادقة (`Authentication`):** `Firebase Auth` (Email/Password + `Google Sign-In`).
+- **قاعدة البيانات (`Backend`):** `Cloud Firestore` مع:
+  - `Transactions` لمنع تضارب حجز نفس المقعد في نفس اللحظة.
+  - `WriteBatch` لتنفيذ القبول الموحد وتحديث المقاعد بشكل ذري (`Atomic`).
+  - `Firestore Security Rules` مخصصة لحماية بيانات المستخدمين والفرق والمحادثات.
+- **الإشعارات والمهام الخلفية:** `Firebase Cloud Messaging (FCM)` + `WorkManager`.
+- **تصدير الملفات:** `Android PdfDocument` + `MediaStore.Downloads`.
+
+### 🗄️ هيكلة Collections في Firestore
+- **`users/{uid}`:** بيانات الطالب، التخصص، روابط `GitHub`/`LinkedIn`، الصورة، `fcmToken`، وصلاحيات `isAdmin`/`isBanned` (مع Subcollection **`notifications`**).
+- **`teams/{teamId}`:** بيانات المشروع، القائد `leaderId`، الأعضاء `memberIds`، حالة القفل/الاكتمال، وروابط المشروع (مع Subcollections **`messages`** و**`events`**).
+- **`seats/{seatId}`:** تفاصيل كل مقعد (`teamId`, `seatNumber`, `roleRequired`, `status`, `applicantId`, `expiresAt`).
+- **`broadcasts/{broadcastId}`:** سجل الإعلانات الجماعية المرسلة من لوحة المسؤول.
+
+---
+
+## 👥 فريق العمل
+
+| الاسم | الدور والمسؤولية |
+| :--- | :--- |
+| **يوسف محمد البسيوني** | قيادة الفريق، الباك إند (`Firebase` / `Security Rules` / `FCM`)، لوحة `Super Admin`، وتصدير الـ `PDF` |
+| **خالد محمد السعيد** | الشاشة الرئيسية، البحث والفلاتر، صفحة المواد، وتفاصيل الفرق |
+| **حسام الجوهري** | الملف الشخصي، معاينة بروفايل الطالب، طلباتي، ومركز الإشعارات |
+| **إسراء محمد أحمد** | محرك خريطة المقاعد التفاعلية وخطوات إنشاء الفريق |
+| **نها أحمد محمد** | شاشة البداية، الشرح الترحيبي، وتسجيل الدخول وإنشاء الحساب |
+| **آلاء عصام حامد** | مساحة عمل الفريق، الشات الجماعي والفويس، التقويم، ومراجعة الطلبات |
+
+---
+
+## 🚀 خطوات التشغيل والاختبار (Getting Started)
+
+1. عمل Clone للمشروع:
    ```bash
-   git clone [https://github.com/YOUR_USERNAME/REPO_NAME.git](https://github.com/YOUR_USERNAME/REPO_NAME.git)
+   git clone https://github.com/YOUR_USERNAME/TeamSeat-App.git
+   ```
+2. فتح المشروع في **Android Studio** وإضافة ملف `google-services.json` الخاص بمشروع Firebase داخل مجلد `app/`.
+3. تشغيل الاختبارات وبناء نسخة الـ APK:
+   ```bash
+   ./gradlew testDebugUnitTest assembleDebug
+   ```
