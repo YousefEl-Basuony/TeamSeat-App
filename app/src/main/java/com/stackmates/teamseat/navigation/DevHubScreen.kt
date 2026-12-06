@@ -4,9 +4,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.stackmates.teamseat.core.update.AppUpdateDialog
+import com.stackmates.teamseat.core.update.AppUpdateInfo
 
 /**
  * 🛠️ لوحة تحكم الفريق (Developer Hub)
@@ -61,6 +67,26 @@ fun DevHubScreen(
         )
     )
 
+    var showTestUpdateDialog by remember { mutableStateOf(false) }
+
+    if (showTestUpdateDialog) {
+        AppUpdateDialog(
+            updateInfo = AppUpdateInfo(
+                currentVersion = "1.0",
+                currentBuildNumber = 1,
+                latestVersion = "1.1.0",
+                latestBuildNumber = 2,
+                downloadUrl = "https://github.com/YousefEl-Basuony/TeamSeat-App/releases/latest",
+                fallbackBrowserUrl = "https://github.com/YousefEl-Basuony/TeamSeat-App/releases/latest",
+                releaseNotes = "• تحسين سرعة خريطة المقاعد التفاعلية\n• إضافة نظام التحديث التلقائي (Hybrid OTA)\n• إصلاحات عامة في الأداء",
+                fileSizeBytes = 24_600_000L,
+                isForced = false
+            ),
+            isDarkMode = false,
+            onDismiss = { showTestUpdateDialog = false }
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -101,6 +127,14 @@ fun DevHubScreen(
                             }
                         }
                     }
+                }
+            }
+            item {
+                Button(
+                    onClick = { showTestUpdateDialog = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("🧪 معاينة نافذة التحديث التلقائي (Test OTA Dialog)")
                 }
             }
         }

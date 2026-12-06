@@ -46,8 +46,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -77,6 +81,10 @@ import com.stackmates.teamseat.data.local.LocalAppSettings
 import com.stackmates.teamseat.data.local.SavedAccount
 import com.stackmates.teamseat.core.theme.TajawalFontFamily
 import com.stackmates.teamseat.core.theme.TeamSeatTheme
+import com.stackmates.teamseat.core.update.AppUpdateDialog
+import com.stackmates.teamseat.core.update.AppUpdateInfo
+import com.stackmates.teamseat.core.update.AppUpdateService
+import kotlinx.coroutines.delay
 import com.stackmates.teamseat.ui.components.TeamSeatBgOffWhite
 import com.stackmates.teamseat.ui.components.TeamSeatPrimaryTeal
 import com.stackmates.teamseat.ui.components.bounceClick
@@ -146,6 +154,14 @@ fun MainAppShell(
     onLogoutClick: () -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    val context = LocalContext.current
+    var availableUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
+
+    LaunchedEffect(Unit) {
+        delay(1500L)
+        availableUpdate = AppUpdateService.checkForUpdate(context, respectSkipped = true)
+    }
+
     val layoutDirection = if (appSettings.languageCode == "en") LayoutDirection.Ltr else LayoutDirection.Rtl
     val bgColor = if (appSettings.isDarkMode) Color(0xFF0D1719) else TeamSeatBgOffWhite
 
@@ -163,6 +179,13 @@ fun MainAppShell(
                 )
             }
         ) { innerPadding ->
+            availableUpdate?.let { updateInfo ->
+                AppUpdateDialog(
+                    updateInfo = updateInfo,
+                    isDarkMode = appSettings.isDarkMode,
+                    onDismiss = { availableUpdate = null }
+                )
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
