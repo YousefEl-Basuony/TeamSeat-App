@@ -313,19 +313,19 @@ fun TASheetPreviewScreen(
 
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
-                                        text = "TeamSeat-App",
+                                        text = team.projectName.ifBlank { "TeamSeat-App" },
                                         style = TextStyle(
                                             fontFamily = TajawalFontFamily,
                                             fontWeight = FontWeight.Bold,
                                             color = TeamSeatTitleDark,
                                             fontSize = 15.sp,
-                                            textDirection = TextDirection.Ltr
+                                            textDirection = TextDirection.Content
                                         ),
                                         maxLines = 1,
-                                        softWrap = false
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "مشروع مادة تطوير تطبيقات الهواتف - الفرقة الثالثة",
+                                        text = team.description.ifBlank { team.category.ifBlank { "مشروع تخرج" } },
                                         fontFamily = TajawalFontFamily,
                                         fontWeight = FontWeight.Normal,
                                         color = TeamSeatBodyMuted,
@@ -419,7 +419,7 @@ fun TASheetPreviewScreen(
 
             item {
                 SupervisionFlatCard(
-                    name = "د. محمد كاظم",
+                    name = team.supervisorDoctor.ifBlank { "لم يُحدد بعد" },
                     subtitle = "أستاذ المقرر ورئيس لجنة التقييم",
                     badgeText = "أستاذ المقرر",
                     icon = Icons.Rounded.VerifiedUser,
@@ -429,7 +429,7 @@ fun TASheetPreviewScreen(
 
             item {
                 SupervisionFlatCard(
-                    name = "م. شهد أحمد عبدالسلام",
+                    name = team.teachingAssistant.ifBlank { "لم يُحدد بعد" },
                     subtitle = "المعيدة المشرفة على المشروع",
                     badgeText = "مسؤولة التسليم",
                     icon = Icons.Rounded.Person,
@@ -460,7 +460,7 @@ fun TASheetPreviewScreen(
                             .padding(horizontal = 10.dp, vertical = 3.dp)
                     ) {
                         Text(
-                            text = "6 مقاعد معتمدة",
+                            text = "$bookedCount من $totalCount مقاعد معتمدة",
                             fontFamily = TajawalFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             color = TeamSeatPrimaryTeal,
@@ -476,6 +476,60 @@ fun TASheetPreviewScreen(
                 item(key = "roster_${member.seatNumber}") {
                     StaggeredAnimatedItem(index = index) {
                         RosterMemberFlatCard(member = member)
+                    }
+                }
+            }
+
+            if (isLeader) {
+                item(key = "leader_lock_action") {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    if (team.isLocked) {
+                        TeamSeatCard(isWarmHighlight = false, contentPadding = 14.dp) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Lock,
+                                    contentDescription = null,
+                                    tint = TeamSeatPrimaryTeal,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "تم اعتماد وقفل التيم وتوثيق الكشف بنجاح ✓",
+                                    fontFamily = TajawalFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TeamSeatPrimaryTeal,
+                                    fontSize = 13.5.sp
+                                )
+                            }
+                        }
+                    } else {
+                        Button(
+                            onClick = onLockTeamClick,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = TeamSeatPrimaryTeal)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "اعتماد وقفل التيم وتصدير الكشف PDF",
+                                fontFamily = TajawalFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                fontSize = 14.sp
+                            )
+                        }
                     }
                 }
             }

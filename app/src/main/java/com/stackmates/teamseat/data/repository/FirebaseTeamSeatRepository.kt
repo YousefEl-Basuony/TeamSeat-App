@@ -749,9 +749,11 @@ class FirebaseTeamSeatRepository(
                     return@addSnapshotListener
                 }
                 val users = snapshot.documents.map { doc ->
+                    val rawName = doc.getString("name") ?: ""
+                    val rawEmoji = doc.getString("avatarEmoji")?.takeIf { it.isNotBlank() }
                     User(
                         uid = doc.getString("uid") ?: doc.id,
-                        name = doc.getString("name") ?: "",
+                        name = rawName,
                         studentId = doc.getString("studentId") ?: "",
                         email = doc.getString("email") ?: "",
                         roleTag = doc.getString("roleTag") ?: "Android Developer",
@@ -759,13 +761,13 @@ class FirebaseTeamSeatRepository(
                         githubUrl = doc.getString("githubUrl") ?: "",
                         linkedinUrl = doc.getString("linkedinUrl") ?: "",
                         isLeader = doc.getBoolean("isLeader") ?: false,
-                        avatarEmoji = doc.getString("avatarEmoji") ?: "👩‍💻",
+                        avatarEmoji = rawEmoji ?: com.stackmates.teamseat.core.utils.AvatarHelper.inferAvatarForName(rawName),
                         major = doc.getString("major") ?: "علوم حاسب (Computer Science)",
                         isBanned = doc.getBoolean("isBanned") ?: false,
                         isAdmin = doc.getBoolean("isAdmin") ?: false,
                         photoBase64 = doc.getString("photoBase64") ?: ""
                     )
-                }
+                }.sortedBy { it.name.lowercase() }
                 trySend(users)
             }
         awaitClose { registration.remove() }
@@ -1070,6 +1072,88 @@ class FirebaseTeamSeatRepository(
             memberIds = memberIds,
             createdAt = getLong("createdAt") ?: System.currentTimeMillis()
         )
+    }
+
+    override suspend fun sendTargetedNotification(
+        targetUid: String,
+        title: String,
+        message: String,
+        senderEmail: String
+    ): Result<Unit> = runCatching {
+        val cleanTitle = title.trim()
+        val cleanMessage = message.trim()
+        require(targetUid.isNotBlank()) { "اختر المستخدم المستهدف أولاً" }
+        require(cleanTitle.isNotBlank() && cleanMessage.isNotBlank()) {
+            "من فضلك اكتب عنوان ونص الرسالة"
+        }
+
+        val now = System.currentTimeMillis()
+        val timeLabel = SimpleDateFormat("dd/MM hh:mm a", Locale("ar")).format(Date(now))
+        val notifPayload = hashMapOf(
+            "title" to cleanTitle,
+            "message" to cleanMessage,
+            "timeAgo" to timeLabel,
+            "type" to NotificationType.ADMIN_BROADCAST.name,
+            "isRead" to false,
+            "teamId" to "",
+            "createdAt" to now
+        )
+        firestore.collection("users")
+            .document(targetUid)
+            .collection("notifications")
+            .add(notifPayload)
+            .await()
+
+        val broadcastLog = hashMapOf(
+            "title" to "إشعار خاص: $cleanTitle",
+            "message" to cleanMessage,
+            "senderEmail" to senderEmail,
+            "recipientCount" to 1,
+            "timeAgo" to timeLabel,
+            "createdAt" to now
+        )
+        firestore.collection("broadcasts").add(broadcastLog).await()
+    }
+
+    override suspend fun updateUserAvatarEmoji(uid: String, newEmoji: String): Result<Unit> = runCatching {
+        firestore.collection("users").document(uid).update("avatarEmoji", newEmoji).await()
+    }
+
+    override suspend fun refreshAllUserAvatarsByName(): Result<Int> = runCatching {
+        val usersSnap = firestore.collection("users").get().await()
+        var updatedCount = 0
+        val batch = firestore.batch()
+        usersSnap.documents.forEach { doc ->
+            val name = doc.getString("name").orEmpty()
+            val inferred = com.stackmates.teamseat.core.utils.AvatarHelper.inferAvatarForName(name)
+            val current = doc.getString("avatarEmoji").orEmpty()
+            if (current != inferred) {
+                batch.update(doc.reference, "avatarEmoji", inferred)
+                updatedCount++
+            }
+        }
+        if (updatedCount > 0) batch.commit().await()
+        updatedCount
+    }
+
+    override suspend fun getAdminPasscodeHash(): String {
+        val defaultHash = "de22ca1b8761d7e31493b7795d0f2212ccc8e69321660824eef0fce4c4e9e458"
+        return runCatching {
+            val doc = firestore.collection("app_config").document("admin_settings").get().await()
+            doc.getString("passcodeHash")?.takeIf { it.isNotBlank() } ?: defaultHash
+        }.getOrDefault(defaultHash)
+    }
+
+    override suspend fun updateAdminPasscode(newPassword: String): Result<Unit> = runCatching {
+        val clean = newPassword.trim()
+        require(clean.length >= 4) { "كلمة المرور يجب أن تكون 4 أحرف على الأقل" }
+        val hash = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(clean.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        firestore.collection("app_config")
+            .document("admin_settings")
+            .set(mapOf("passcodeHash" to hash, "updatedAt" to System.currentTimeMillis()))
+            .await()
     }
 
     private fun DocumentSnapshot.toSeat(): Seat? {

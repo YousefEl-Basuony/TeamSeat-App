@@ -294,7 +294,8 @@ class FirebaseAuthRepository(
         githubUrl = getString("githubUrl") ?: "",
         linkedinUrl = getString("linkedinUrl") ?: "",
         isLeader = getBoolean("isLeader") ?: false,
-        avatarEmoji = getString("avatarEmoji") ?: "👩‍💻",
+        avatarEmoji = getString("avatarEmoji")?.takeIf { it.isNotBlank() }
+            ?: com.stackmates.teamseat.core.utils.AvatarHelper.inferAvatarForName(getString("name")),
         major = getString("major") ?: "علوم حاسب (Computer Science)",
         isBanned = getBoolean("isBanned") ?: false,
         isAdmin = getBoolean("isAdmin") ?: false,

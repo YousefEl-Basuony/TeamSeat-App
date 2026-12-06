@@ -76,6 +76,14 @@ import com.stackmates.teamseat.ui.components.TeamSeatTitleDark
 import com.stackmates.teamseat.ui.components.TeamSeatWarmOrange
 import com.stackmates.teamseat.ui.components.bounceClick
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import com.stackmates.teamseat.core.utils.AvatarHelper
+import com.stackmates.teamseat.ui.components.UserAvatarContent
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SuperAdminScreen(
@@ -89,6 +97,10 @@ fun SuperAdminScreen(
     onToggleLockTeam: (teamId: String, locked: Boolean) -> Unit,
     onDeleteTeam: (teamId: String) -> Unit,
     onSendBroadcast: (title: String, message: String, onFinished: (Result<Int>) -> Unit) -> Unit = { _, _, cb -> cb(Result.success(0)) },
+    onSendTargetedNotification: (targetUid: String, title: String, message: String, onFinished: (Result<Unit>) -> Unit) -> Unit = { _, _, _, cb -> cb(Result.success(Unit)) },
+    onUpdateUserAvatar: (uid: String, newEmoji: String) -> Unit = { _, _ -> },
+    onRefreshAllAvatars: () -> Unit = {},
+    onChangeAdminPassword: (newPassword: String, onFinished: (Result<Unit>) -> Unit) -> Unit = { _, cb -> cb(Result.success(Unit)) },
     onDeleteBroadcast: (broadcastId: String) -> Unit = {},
     onClearBroadcasts: () -> Unit = {},
     onRefreshData: (onFinished: () -> Unit) -> Unit = { cb -> cb() },
@@ -98,9 +110,16 @@ fun SuperAdminScreen(
     var userToDelete by remember { mutableStateOf<User?>(null) }
     var teamToDelete by remember { mutableStateOf<Team?>(null) }
     var showClearBroadcastsDialog by remember { mutableStateOf(false) }
+    var showChangePasswordDialog by remember { mutableStateOf(false) }
+    var newAdminPassInput by remember { mutableStateOf("") }
+    var confirmAdminPassInput by remember { mutableStateOf("") }
+    var passwordChangeFeedback by remember { mutableStateOf<String?>(null) }
     var isRefreshing by remember { mutableStateOf(false) }
     var broadcastTitle by remember { mutableStateOf("") }
     var broadcastMessage by remember { mutableStateOf("") }
+    var sendToSpecificUser by remember { mutableStateOf(false) }
+    var selectedTargetUser by remember { mutableStateOf<User?>(null) }
+    var showTargetUserPicker by remember { mutableStateOf(false) }
     var isSendingBroadcast by remember { mutableStateOf(false) }
     var broadcastFeedback by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
 
@@ -217,6 +236,53 @@ fun SuperAdminScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    OutlinedButton(
+                        onClick = {
+                            newAdminPassInput = ""
+                            confirmAdminPassInput = ""
+                            passwordChangeFeedback = null
+                            showChangePasswordDialog = true
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, TeamSeatCardBorderTeal)
+                    ) {
+                        Icon(Icons.Rounded.Key, contentDescription = null, tint = TeamSeatPrimaryTeal, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(
+                            text = "تغيير كلمة مرور الأدمن",
+                            fontFamily = TajawalFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.5.sp,
+                            color = TeamSeatTitleDark,
+                            maxLines = 1
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onRefreshAllAvatars,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, TeamSeatCardBorderTeal)
+                    ) {
+                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = TeamSeatPrimaryTeal, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(
+                            text = "تحديث الأيقونات بالاسم",
+                            fontFamily = TajawalFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.5.sp,
+                            color = TeamSeatTitleDark,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     AdminTabButton(
                         title = "المستخدمون (${users.size})",
                         selected = selectedTab == 0,
@@ -250,15 +316,15 @@ fun SuperAdminScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(40.dp)
+                                        .size(42.dp)
                                         .clip(CircleShape)
                                         .background(TeamSeatSoftTealPill),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Person,
-                                        contentDescription = null,
-                                        tint = TeamSeatPrimaryTeal
+                                    UserAvatarContent(
+                                        avatarEmoji = u.avatarEmoji.ifBlank { AvatarHelper.inferAvatarForName(u.name) },
+                                        photoBase64 = u.photoBase64,
+                                        emojiFontSizeSp = 19f
                                     )
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
@@ -306,6 +372,67 @@ fun SuperAdminScreen(
                                     )
                                 }
                             }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            val inferred = AvatarHelper.inferAvatarForName(u.name)
+                                            val next = if (u.avatarEmoji == inferred) {
+                                                if (inferred == "👨‍💻") "👩‍💻" else "👨‍💻"
+                                            } else {
+                                                inferred
+                                            }
+                                            onUpdateUserAvatar(u.uid, next)
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, TeamSeatCardBorderTeal)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.AutoAwesome,
+                                            contentDescription = null,
+                                            tint = TeamSeatPrimaryTeal,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Spacer(modifier = Modifier.size(5.dp))
+                                        Text(
+                                            text = "تحديث الأيقونة",
+                                            fontFamily = TajawalFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            color = TeamSeatPrimaryTeal,
+                                            fontSize = 11.5.sp
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            sendToSpecificUser = true
+                                            selectedTargetUser = u
+                                            broadcastFeedback = null
+                                            selectedTab = 2
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, TeamSeatCardBorderTeal)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.NotificationsActive,
+                                            contentDescription = null,
+                                            tint = TeamSeatPrimaryTeal,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Spacer(modifier = Modifier.size(5.dp))
+                                        Text(
+                                            text = "إشعار خاص",
+                                            fontFamily = TajawalFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            color = TeamSeatPrimaryTeal,
+                                            fontSize = 11.5.sp
+                                        )
+                                    }
+                                }
 
                             if (!isSelfAdmin) {
                                 Row(
@@ -528,6 +655,57 @@ fun SuperAdminScreen(
                                 }
                             }
 
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                AdminTabButton(
+                                    title = "إرسال للكل (${users.size})",
+                                    selected = !sendToSpecificUser,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        sendToSpecificUser = false
+                                        broadcastFeedback = null
+                                    }
+                                )
+                                AdminTabButton(
+                                    title = "مستخدم محدد",
+                                    selected = sendToSpecificUser,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        sendToSpecificUser = true
+                                        broadcastFeedback = null
+                                    }
+                                )
+                            }
+
+                            if (sendToSpecificUser) {
+                                OutlinedButton(
+                                    onClick = { showTargetUserPicker = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, TeamSeatPrimaryTeal)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Person,
+                                        contentDescription = null,
+                                        tint = TeamSeatPrimaryTeal,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.size(8.dp))
+                                    Text(
+                                        text = selectedTargetUser?.let { "${it.name} (${it.email})" }
+                                            ?: "اضغط لاختيار المستخدم المستهدف...",
+                                        fontFamily = TajawalFontFamily,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = TeamSeatTitleDark,
+                                        fontSize = 13.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
                             OutlinedTextField(
                                 value = broadcastTitle,
                                 onValueChange = {
@@ -583,20 +761,39 @@ fun SuperAdminScreen(
                             Button(
                                 onClick = {
                                     if (!isSendingBroadcast && broadcastTitle.isNotBlank() && broadcastMessage.isNotBlank()) {
-                                        isSendingBroadcast = true
-                                        onSendBroadcast(broadcastTitle, broadcastMessage) { result ->
-                                            isSendingBroadcast = false
-                                            result.onSuccess { count ->
-                                                broadcastTitle = ""
-                                                broadcastMessage = ""
-                                                broadcastFeedback = true to "تم إرسال الرسالة بنجاح إلى $count مستخدم ✓"
-                                            }.onFailure { err ->
-                                                broadcastFeedback = false to (err.localizedMessage ?: "تعذر إرسال الرسالة")
+                                        if (sendToSpecificUser) {
+                                            val target = selectedTargetUser
+                                            if (target == null) {
+                                                broadcastFeedback = false to "اختر المستخدم المستهدف أولاً"
+                                                return@Button
+                                            }
+                                            isSendingBroadcast = true
+                                            onSendTargetedNotification(target.uid, broadcastTitle, broadcastMessage) { result ->
+                                                isSendingBroadcast = false
+                                                result.onSuccess {
+                                                    broadcastTitle = ""
+                                                    broadcastMessage = ""
+                                                    broadcastFeedback = true to "تم إرسال الإشعار إلى ${target.name} ✓"
+                                                }.onFailure { err ->
+                                                    broadcastFeedback = false to (err.localizedMessage ?: "تعذر إرسال الإشعار")
+                                                }
+                                            }
+                                        } else {
+                                            isSendingBroadcast = true
+                                            onSendBroadcast(broadcastTitle, broadcastMessage) { result ->
+                                                isSendingBroadcast = false
+                                                result.onSuccess { count ->
+                                                    broadcastTitle = ""
+                                                    broadcastMessage = ""
+                                                    broadcastFeedback = true to "تم إرسال الرسالة بنجاح إلى $count مستخدم ✓"
+                                                }.onFailure { err ->
+                                                    broadcastFeedback = false to (err.localizedMessage ?: "تعذر إرسال الرسالة")
+                                                }
                                             }
                                         }
                                     }
                                 },
-                                enabled = !isSendingBroadcast && broadcastTitle.isNotBlank() && broadcastMessage.isNotBlank(),
+                                enabled = !isSendingBroadcast && broadcastTitle.isNotBlank() && broadcastMessage.isNotBlank() && (!sendToSpecificUser || selectedTargetUser != null),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(46.dp),
@@ -619,7 +816,11 @@ fun SuperAdminScreen(
                                 }
                                 Spacer(modifier = Modifier.size(8.dp))
                                 Text(
-                                    text = if (isSendingBroadcast) "جاري الإرسال..." else "إرسال للكل الآن",
+                                    text = when {
+                                        isSendingBroadcast -> "جاري الإرسال..."
+                                        sendToSpecificUser -> "إرسال للمستخدم المحدد"
+                                        else -> "إرسال للكل الآن"
+                                    },
                                     fontFamily = TajawalFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
@@ -804,6 +1005,156 @@ fun SuperAdminScreen(
                 },
                 dismissButton = {
                     OutlinedButton(onClick = { teamToDelete = null }) {
+                        Text("إلغاء", fontFamily = TajawalFontFamily)
+                    }
+                }
+            )
+        }
+
+        if (showTargetUserPicker) {
+            AlertDialog(
+                onDismissRequest = { showTargetUserPicker = false },
+                containerColor = TeamSeatSurfaceColor,
+                title = {
+                    Text(
+                        text = "اختر المستخدم المستهدف",
+                        fontFamily = TajawalFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = TeamSeatTitleDark
+                    )
+                },
+                text = {
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 320.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(users, key = { "pick_${it.uid}" }) { u ->
+                            Surface(
+                                onClick = {
+                                    selectedTargetUser = u
+                                    showTargetUserPicker = false
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selectedTargetUser?.uid == u.uid) TeamSeatSoftTealPill else TeamSeatSurfaceColor,
+                                border = BorderStroke(1.dp, TeamSeatCardBorderTeal)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    UserAvatarContent(
+                                        avatarEmoji = u.avatarEmoji.ifBlank { AvatarHelper.inferAvatarForName(u.name) },
+                                        photoBase64 = u.photoBase64,
+                                        emojiFontSizeSp = 18f
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = u.name.ifBlank { "بدون اسم" },
+                                            fontFamily = TajawalFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.5.sp,
+                                            color = TeamSeatTitleDark
+                                        )
+                                        Text(
+                                            text = u.email,
+                                            fontFamily = TajawalFontFamily,
+                                            fontSize = 11.5.sp,
+                                            color = TeamSeatBodyMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    OutlinedButton(onClick = { showTargetUserPicker = false }) {
+                        Text("إغلاق", fontFamily = TajawalFontFamily)
+                    }
+                }
+            )
+        }
+
+        if (showChangePasswordDialog) {
+            AlertDialog(
+                onDismissRequest = { showChangePasswordDialog = false },
+                containerColor = TeamSeatSurfaceColor,
+                title = {
+                    Text(
+                        text = "تغيير كلمة مرور لوحة الأدمن",
+                        fontFamily = TajawalFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = TeamSeatTitleDark
+                    )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = newAdminPassInput,
+                            onValueChange = {
+                                newAdminPassInput = it
+                                passwordChangeFeedback = null
+                            },
+                            label = { Text("كلمة المرور الجديدة", fontFamily = TajawalFontFamily) },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = confirmAdminPassInput,
+                            onValueChange = {
+                                confirmAdminPassInput = it
+                                passwordChangeFeedback = null
+                            },
+                            label = { Text("تأكيد كلمة المرور", fontFamily = TajawalFontFamily) },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        passwordChangeFeedback?.let { msg ->
+                            Text(
+                                text = msg,
+                                fontFamily = TajawalFontFamily,
+                                fontSize = 12.sp,
+                                color = TeamSeatDangerRed
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            when {
+                                newAdminPassInput.trim().length < 4 -> {
+                                    passwordChangeFeedback = "كلمة المرور يجب أن تكون 4 أحرف على الأقل"
+                                }
+                                newAdminPassInput != confirmAdminPassInput -> {
+                                    passwordChangeFeedback = "كلمتا المرور غير متطابقتين"
+                                }
+                                else -> {
+                                    onChangeAdminPassword(newAdminPassInput) { res ->
+                                        res.onSuccess {
+                                            showChangePasswordDialog = false
+                                        }.onFailure { err ->
+                                            passwordChangeFeedback = err.localizedMessage ?: "تعذر التحديث"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = TeamSeatPrimaryTeal)
+                    ) {
+                        Text("حفظ", fontFamily = TajawalFontFamily, color = Color.White)
+                    }
+                },
+                dismissButton = {
+                    OutlinedButton(onClick = { showChangePasswordDialog = false }) {
                         Text("إلغاء", fontFamily = TajawalFontFamily)
                     }
                 }

@@ -103,7 +103,7 @@ data class ChatMessage(
     val text: String,
     val timestamp: String,
     val isMe: Boolean,
-    val senderAvatarEmoji: String = "👩‍💻",
+    val senderAvatarEmoji: String = "👨‍💻",
     val senderPhotoBase64: String = "",
     val isReadByOthers: Boolean = false,
     val audioBase64: String = "",
@@ -501,35 +501,57 @@ private fun ChatBubble(
             horizontalAlignment = if (message.isMe) Alignment.Start else Alignment.End
         ) {
             if (!message.isMe) {
-                Text(
-                    text = message.senderName,
-                    fontFamily = TajawalFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.5.sp,
-                    color = TeamSeatPrimaryTeal,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 3.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(TeamSeatSoftTealPill),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        UserAvatarContent(
+                            avatarEmoji = message.senderAvatarEmoji.ifBlank { "👨‍💻" },
+                            photoBase64 = message.senderPhotoBase64,
+                            emojiFontSizeSp = 12f
+                        )
+                    }
+                    Text(
+                        text = message.senderName,
+                        fontFamily = TajawalFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.5.sp,
+                        color = TeamSeatPrimaryTeal
+                    )
+                }
             }
             val bubbleShape = RoundedCornerShape(
-                topStart = 16.dp,
-                topEnd = 16.dp,
-                bottomStart = if (message.isMe) 4.dp else 16.dp,
-                bottomEnd = if (message.isMe) 16.dp else 4.dp
+                topStart = 20.dp,
+                topEnd = 20.dp,
+                bottomStart = if (message.isMe) 6.dp else 20.dp,
+                bottomEnd = if (message.isMe) 20.dp else 6.dp
             )
             Box(
                 modifier = Modifier
-                    .widthIn(max = 270.dp)
+                    .widthIn(max = 278.dp)
                     .clip(bubbleShape)
                     .then(
                         if (message.isMe) {
-                            Modifier.background(TeamSeatPrimaryTeal)
+                            Modifier.background(
+                                Brush.linearGradient(
+                                    listOf(TeamSeatPrimaryTeal, Color(0xFF0A7A70))
+                                )
+                            )
                         } else {
                             Modifier
                                 .background(Brush.verticalGradient(listOf(TeamSeatCardTopTeal, TeamSeatSurfaceColor)))
-                                .border(1.5.dp, TeamSeatCardBorderTeal, bubbleShape)
+                                .border(1.2.dp, TeamSeatCardBorderTeal, bubbleShape)
                         }
                     )
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                    .padding(horizontal = 15.dp, vertical = 11.dp)
             ) {
                 Column {
                     if (message.audioBase64.isNotBlank()) {
@@ -620,5 +642,122 @@ private fun ChatBubble(
 fun TeamGroupChatScreenPreview() {
     TeamSeatTheme {
         TeamGroupChatScreen()
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TeamChatPickerBottomSheet(
+    teams: List<Team>,
+    isDarkMode: Boolean,
+    onSelectTeam: (Team) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetBg = if (isDarkMode) Color(0xFF132125) else Color.White
+    val titleColor = if (isDarkMode) Color.White else Color(0xFF0F172A)
+    val itemBg = if (isDarkMode) Color(0xFF1A2C32) else Color(0xFFF4FAF9)
+
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = sheetBg,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = TeamSeatPrimaryTeal.copy(alpha = 0.14f),
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Groups,
+                            contentDescription = null,
+                            tint = TeamSeatPrimaryTeal,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                Column {
+                    Text(
+                        text = "محادثات الفرق المنضم إليها",
+                        fontFamily = TajawalFontFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 17.sp,
+                        color = titleColor
+                    )
+                    Text(
+                        text = "اختر الفريق اللي عاوز تفتح شاته دلوقتي",
+                        fontFamily = TajawalFontFamily,
+                        fontSize = 12.5.sp,
+                        color = TeamSeatBodyMuted
+                    )
+                }
+            }
+
+            androidx.compose.material3.HorizontalDivider(color = TeamSeatDividerColor.copy(alpha = 0.6f))
+
+            teams.forEach { teamOption ->
+                Surface(
+                    onClick = { onSelectTeam(teamOption) },
+                    shape = RoundedCornerShape(16.dp),
+                    color = itemBg,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, TeamSeatPrimaryTeal.copy(alpha = 0.25f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = TeamSeatPrimaryTeal.copy(alpha = 0.16f),
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(text = "💬", fontSize = 18.sp)
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = teamOption.projectName,
+                                fontFamily = TajawalFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                color = titleColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${teamOption.category} • ${teamOption.memberIds.size.coerceAtLeast(1)} أعضاء",
+                                fontFamily = TajawalFontFamily,
+                                fontSize = 12.sp,
+                                color = TeamSeatPrimaryTeal,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = null,
+                            tint = TeamSeatPrimaryTeal,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+        }
     }
 }

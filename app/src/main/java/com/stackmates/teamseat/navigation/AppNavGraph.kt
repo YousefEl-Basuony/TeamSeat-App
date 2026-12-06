@@ -139,6 +139,12 @@ fun AppNavGraph(
     }
 
     var selectedTeamId by remember { mutableStateOf("") }
+    var adminPasscodeHash by remember {
+        mutableStateOf("de22ca1b8761d7e31493b7795d0f2212ccc8e69321660824eef0fce4c4e9e458")
+    }
+    LaunchedEffect(Unit) {
+        adminPasscodeHash = teamRepository.getAdminPasscodeHash()
+    }
     var selectedSeatId by remember { mutableStateOf("") }
     var draftTeamName by remember { mutableStateOf("") }
     var draftTeamCourse by remember { mutableStateOf("") }
@@ -344,6 +350,42 @@ fun AppNavGraph(
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
+                    }
+                },
+                onSendTargetedNotification = { targetUid, title, message, onFinished ->
+                    scope.launch {
+                        val senderEmail = currentUser?.email ?: "youssefmohamedelbasouny@gmail.com"
+                        val result = teamRepository.sendTargetedNotification(targetUid, title, message, senderEmail)
+                        onFinished(result)
+                    }
+                },
+                onUpdateUserAvatar = { uid, newEmoji ->
+                    scope.launch {
+                        teamRepository.updateUserAvatarEmoji(uid, newEmoji)
+                            .onSuccess {
+                                Toast.makeText(appContext, "تم تحديث أيقونة البروفايل ✓", Toast.LENGTH_SHORT).show()
+                            }
+                    }
+                },
+                onRefreshAllAvatars = {
+                    scope.launch {
+                        teamRepository.refreshAllUserAvatarsByName()
+                            .onSuccess { count ->
+                                Toast.makeText(
+                                    appContext,
+                                    if (count > 0) "تم تصحيح $count أيقونة بروفايل حسب الاسم ✓" else "كل الأيقونات متوافقة بالفعل ✓",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                    }
+                },
+                onChangeAdminPassword = { newPass, onFinished ->
+                    scope.launch {
+                        val result = teamRepository.updateAdminPasscode(newPass)
+                        if (result.isSuccess) {
+                            adminPasscodeHash = teamRepository.getAdminPasscodeHash()
+                        }
+                        onFinished(result)
                     }
                 },
                 onDeleteBroadcast = { broadcastId ->
@@ -582,7 +624,10 @@ fun AppNavGraph(
                     lastSeenCalendarEventId = myTeamEvents.firstOrNull()?.id
                     navController.navigate(ScreenRoutes.TEAM_CALENDAR)
                 },
-                onOpenTASheetClick = { navController.navigate(ScreenRoutes.TA_SHEET_PREVIEW) },
+                onOpenTASheetClick = {
+                    myTeam?.let { selectedTeamId = it.teamId }
+                    navController.navigate(ScreenRoutes.TA_SHEET_PREVIEW)
+                },
                 onOpenChatClick = {
                     myTeam?.let { selectedTeamId = it.teamId }
                     lastSeenChatTimestampMs = System.currentTimeMillis()
@@ -642,6 +687,7 @@ fun AppNavGraph(
                 },
                 onOpenDemoCenterClick = { navController.navigate(ScreenRoutes.DEMO_CONTROL_CENTER) },
                 onOpenSuperAdminClick = { navController.navigate(ScreenRoutes.SUPER_ADMIN) },
+                adminPasscodeHash = adminPasscodeHash,
                 onSaveProfileChanges = { role, github, linkedin ->
                     scope.launch { authRepository.updateProfile(role, github, linkedin) }
                 },
@@ -744,47 +790,17 @@ fun AppNavGraph(
             )
 
             if (showHomeChatPicker) {
-                androidx.compose.material3.AlertDialog(
-                    onDismissRequest = { showHomeChatPicker = false },
-                    title = {
-                        androidx.compose.material3.Text(
-                            text = "اختر شات الفريق",
-                            fontFamily = com.stackmates.teamseat.core.theme.TajawalFontFamily,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                        )
+                TeamChatPickerBottomSheet(
+                    teams = myTeams,
+                    isDarkMode = appSettings.isDarkMode,
+                    onSelectTeam = { teamOption ->
+                        showHomeChatPicker = false
+                        selectedTeamId = teamOption.teamId
+                        selectedMyTeamId = teamOption.teamId
+                        lastSeenChatTimestampMs = System.currentTimeMillis()
+                        navController.navigate(ScreenRoutes.TEAM_GROUP_CHAT)
                     },
-                    text = {
-                        androidx.compose.foundation.layout.Column(
-                            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
-                        ) {
-                            myTeams.forEach { teamOption ->
-                                androidx.compose.material3.OutlinedButton(
-                                    onClick = {
-                                        showHomeChatPicker = false
-                                        selectedTeamId = teamOption.teamId
-                                        selectedMyTeamId = teamOption.teamId
-                                        lastSeenChatTimestampMs = System.currentTimeMillis()
-                                        navController.navigate(ScreenRoutes.TEAM_GROUP_CHAT)
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    androidx.compose.material3.Text(
-                                        text = "${teamOption.projectName} • ${teamOption.category}",
-                                        fontFamily = com.stackmates.teamseat.core.theme.TajawalFontFamily
-                                    )
-                                }
-                            }
-                        }
-                    },
-                    confirmButton = {},
-                    dismissButton = {
-                        androidx.compose.material3.TextButton(onClick = { showHomeChatPicker = false }) {
-                            androidx.compose.material3.Text(
-                                text = "إلغاء",
-                                fontFamily = com.stackmates.teamseat.core.theme.TajawalFontFamily
-                            )
-                        }
-                    }
+                    onDismiss = { showHomeChatPicker = false }
                 )
             }
         }
@@ -1068,7 +1084,10 @@ fun AppNavGraph(
                     lastSeenCalendarEventId = myTeamEvents.firstOrNull()?.id
                     navController.navigate(ScreenRoutes.TEAM_CALENDAR)
                 },
-                onOpenTASheetClick = { navController.navigate(ScreenRoutes.TA_SHEET_PREVIEW) },
+                onOpenTASheetClick = {
+                    myTeam?.let { selectedTeamId = it.teamId }
+                    navController.navigate(ScreenRoutes.TA_SHEET_PREVIEW)
+                },
                 onOpenChatClick = {
                     lastSeenChatTimestampMs = System.currentTimeMillis()
                     navController.navigate(ScreenRoutes.TEAM_GROUP_CHAT)
@@ -1106,7 +1125,8 @@ fun AppNavGraph(
                             senderId = activeSenderId,
                             senderName = activeSenderName,
                             text = messageText,
-                            senderAvatarEmoji = currentUser?.avatarEmoji ?: "👩‍💻",
+                            senderAvatarEmoji = currentUser?.avatarEmoji?.takeIf { it.isNotBlank() }
+                                ?: com.stackmates.teamseat.core.utils.AvatarHelper.inferAvatarForName(activeSenderName),
                             senderPhotoBase64 = currentUser?.photoBase64 ?: ""
                         )
                     }
@@ -1118,7 +1138,8 @@ fun AppNavGraph(
                             senderId = activeSenderId,
                             senderName = activeSenderName,
                             text = "🎤 رسالة صوتية",
-                            senderAvatarEmoji = currentUser?.avatarEmoji ?: "👩‍💻",
+                            senderAvatarEmoji = currentUser?.avatarEmoji?.takeIf { it.isNotBlank() }
+                                ?: com.stackmates.teamseat.core.utils.AvatarHelper.inferAvatarForName(activeSenderName),
                             senderPhotoBase64 = currentUser?.photoBase64 ?: "",
                             audioBase64 = audioBase64,
                             audioDurationSec = durationSec

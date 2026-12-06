@@ -61,7 +61,7 @@ interface TeamSeatRepository {
         senderId: String,
         senderName: String,
         text: String,
-        senderAvatarEmoji: String = "👩‍💻",
+        senderAvatarEmoji: String = "👨‍💻",
         senderPhotoBase64: String = "",
         audioBase64: String = "",
         audioDurationSec: Int = 0
@@ -90,6 +90,16 @@ interface TeamSeatRepository {
     suspend fun setTeamLocked(teamId: String, locked: Boolean): Result<Unit>
     fun observeAdminBroadcasts(): Flow<List<AdminBroadcast>>
     suspend fun sendAdminBroadcast(title: String, message: String, senderEmail: String): Result<Int>
+    suspend fun sendTargetedNotification(
+        targetUid: String,
+        title: String,
+        message: String,
+        senderEmail: String
+    ): Result<Unit>
+    suspend fun updateUserAvatarEmoji(uid: String, newEmoji: String): Result<Unit>
+    suspend fun refreshAllUserAvatarsByName(): Result<Int>
+    suspend fun getAdminPasscodeHash(): String
+    suspend fun updateAdminPasscode(newPassword: String): Result<Unit>
     suspend fun deleteAdminBroadcast(broadcastId: String): Result<Unit>
     suspend fun clearAllAdminBroadcasts(): Result<Unit>
     suspend fun refreshAdminData(): Result<Unit>
@@ -436,6 +446,22 @@ class FakeTeamSeatRepository : TeamSeatRepository {
         }
         return Result.success(Unit)
     }
+
+    override suspend fun sendTargetedNotification(
+        targetUid: String,
+        title: String,
+        message: String,
+        senderEmail: String
+    ): Result<Unit> = Result.success(Unit)
+
+    override suspend fun updateUserAvatarEmoji(uid: String, newEmoji: String): Result<Unit> = Result.success(Unit)
+
+    override suspend fun refreshAllUserAvatarsByName(): Result<Int> = Result.success(0)
+
+    override suspend fun getAdminPasscodeHash(): String =
+        "de22ca1b8761d7e31493b7795d0f2212ccc8e69321660824eef0fce4c4e9e458"
+
+    override suspend fun updateAdminPasscode(newPassword: String): Result<Unit> = Result.success(Unit)
 
     override suspend fun refreshAdminData(): Result<Unit> = Result.success(Unit)
 

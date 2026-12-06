@@ -99,6 +99,11 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    match /app_config/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
     match /teams/{teamId} {
       allow read: if isSignedIn();
 

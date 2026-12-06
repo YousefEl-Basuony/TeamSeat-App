@@ -3,7 +3,9 @@ package com.stackmates.teamseat.Screens.workspace_alaa
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -211,28 +213,52 @@ fun TeamWorkspaceScreen(
             ) {
                 if (myTeams.size > 1) {
                     item {
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(vertical = 2.dp)
-                        ) {
-                            items(myTeams, key = { it.teamId }) { itemTeam ->
-                                val isSelected = itemTeam.teamId == team.teamId
-                                Surface(
-                                    color = if (isSelected) TeamSeatPrimaryTeal else TeamSeatSoftTealPill,
-                                    shape = RoundedCornerShape(50),
-                                    modifier = Modifier.clip(RoundedCornerShape(50)).let { mod ->
-                                        mod
-                                    },
-                                    onClick = { onSelectTeamClick(itemTeam.teamId) }
-                                ) {
-                                    Text(
-                                        text = "${itemTeam.projectName} • ${itemTeam.category}",
-                                        fontFamily = TajawalFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp,
-                                        color = if (isSelected) Color.White else TeamSeatPrimaryTeal,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                                    )
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "فرقي المنضم إليها (${myTeams.size})",
+                                fontFamily = TajawalFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = TeamSeatTitleDark
+                            )
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                contentPadding = PaddingValues(vertical = 2.dp)
+                            ) {
+                                items(myTeams, key = { it.teamId }) { itemTeam ->
+                                    val isSelected = itemTeam.teamId == team.teamId
+                                    Surface(
+                                        color = if (isSelected) TeamSeatPrimaryTeal else TeamSeatSurfaceColor,
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (isSelected) TeamSeatPrimaryTeal else TeamSeatCardBorderTeal
+                                        ),
+                                        shadowElevation = if (isSelected) 3.dp else 0.dp,
+                                        onClick = { onSelectTeamClick(itemTeam.teamId) }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            if (isSelected) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.CheckCircle,
+                                                    contentDescription = null,
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(15.dp)
+                                                )
+                                            }
+                                            Text(
+                                                text = "${itemTeam.projectName} • ${itemTeam.category}",
+                                                fontFamily = TajawalFontFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 12.5.sp,
+                                                color = if (isSelected) Color.White else TeamSeatTitleDark
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

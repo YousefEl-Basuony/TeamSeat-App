@@ -151,6 +151,7 @@ fun MyProfileScreen(
     onLogoutClick: () -> Unit = {},
     onOpenDemoCenterClick: () -> Unit = {},
     onOpenSuperAdminClick: () -> Unit = {},
+    adminPasscodeHash: String = "de22ca1b8761d7e31493b7795d0f2212ccc8e69321660824eef0fce4c4e9e458",
     onBackClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -1606,7 +1607,7 @@ fun MyProfileScreen(
                         val digest = java.security.MessageDigest.getInstance("SHA-256")
                             .digest(adminPasscodeInput.toByteArray(Charsets.UTF_8))
                             .joinToString("") { "%02x".format(it) }
-                        if (digest == "de22ca1b8761d7e31493b7795d0f2212ccc8e69321660824eef0fce4c4e9e458") {
+                        if (digest == adminPasscodeHash) {
                             showAdminPasscodeDialog = false
                             onOpenSuperAdminClick()
                         } else {

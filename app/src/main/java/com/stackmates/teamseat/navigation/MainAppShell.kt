@@ -146,6 +146,7 @@ fun MainAppShell(
     onUpdateTeamDetailsClick: (String, String, String, String, Boolean) -> Unit = { _, _, _, _, _ -> },
     onOpenDemoCenterClick: () -> Unit = {},
     onOpenSuperAdminClick: () -> Unit = {},
+    adminPasscodeHash: String = "de22ca1b8761d7e31493b7795d0f2212ccc8e69321660824eef0fce4c4e9e458",
     onSaveProfileChanges: (String, String, String) -> Unit = { _, _, _ -> },
     onUpdateNameClick: (String) -> Unit = {},
     onUpdateAvatarClick: (String, String) -> Unit = { _, _ -> },
@@ -287,6 +288,7 @@ fun MainAppShell(
                             onLogoutClick = onLogoutClick,
                             onOpenDemoCenterClick = onOpenDemoCenterClick,
                             onOpenSuperAdminClick = onOpenSuperAdminClick,
+                            adminPasscodeHash = adminPasscodeHash,
                             onBackClick = { selectedTab = 0 }
                         )
                     }

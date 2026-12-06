@@ -1,5 +1,9 @@
 # 💺 Team Seat — نظام حجز مقاعد فرق المشاريع
 
+<p align="center">
+  <img src="docs/screenshots/hero_banner.png" width="100%" alt="TeamSeat — تيم مشروعك بطريقة حجز السينما" />
+</p>
+
 > **تطبيق Android مبني بلغة Kotlin وJetpack Compose ومربوط بـ Firebase، يحل فوضى تكوين فرق مشاريع التخرج والمواد الدراسية عبر نظام خريطة مقاعد تفاعلية (Cinema-Style Seat Map).**
 
 ![Android](https://img.shields.io/badge/Platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)
