@@ -84,6 +84,55 @@
 - **`teams/{teamId}`:** بيانات المشروع، القائد `leaderId`، الأعضاء `memberIds`، حالة القفل/الاكتمال، وروابط المشروع (مع Subcollections **`messages`** و**`events`**).
 - **`seats/{seatId}`:** تفاصيل كل مقعد (`teamId`, `seatNumber`, `roleRequired`, `status`, `applicantId`, `expiresAt`).
 - **`broadcasts/{broadcastId}`:** سجل الإعلانات الجماعية المرسلة من لوحة المسؤول.
+- **`app_config/{docId}`:** إعدادات التطبيق مثل `app_version` (التحديث التلقائي OTA) و`admin_settings`.
+
+---
+
+## 🏗️ هيكل التطبيق والمعمارية (App Architecture & Navigation)
+
+```mermaid
+flowchart TD
+    %% 1. Entry & Auth Layer
+    A["Splash & Onboarding<br/>(البداية والتعريف)"] --> B["Auth Flow<br/>Login / Register / Google Sign-In"]
+    B --> C["MainAppShell<br/>(الشاشات الرئيسية الأربعة)"]
+
+    %% 2. 4 Main Tabs
+    C --> D["Home Screen<br/>(الفرق والمشاريع المكتملة)"]
+    C --> E["Explore & Search<br/>(البحث، الفلاتر، وCourse Hub)"]
+    C --> F["My Team Workspace<br/>(مساحة عمل الفريق)"]
+    C --> G["My Profile<br/>(الملف الشخصي والإعدادات)"]
+
+    %% 3. Seat Booking & Leader Review Flow
+    D --> H["Interactive Seat Map<br/>(خريطة المقاعد التفاعلية)"]
+    E --> H
+    H --> I["Seat Booking Sheet<br/>(تقديم طلب + حد أقصى 3 و48 ساعة)"]
+    F --> J["Review Applications<br/>(مراجعة الطلبات وبروفايل الطالب)"]
+    F --> K["Team Group Chat<br/>(شات لايف + Voice Notes)"]
+    F --> L["Team Calendar<br/>(مواعيد التسليم والـ Meetings)"]
+    F --> M["TA Sheet & Lock Team<br/>(اعتماد الفريق وتصدير PDF)"]
+
+    %% 4. Profile, Notifications & Admin
+    G --> N["My Applications & Notifications<br/>(طلباتي ومركز الإشعارات)"]
+    G --> O["Super Admin Dashboard<br/>(إدارة المستخدمين والفرق والبث)"]
+
+    %% 5. Backend & Data Layer
+    subgraph DATA ["Data & Firebase Layer (Kotlin Flow + Real-Time)"]
+        R1["FirebaseAuthRepository<br/>(Auth & SavedAccounts)"]
+        R2["FirebaseTeamSeatRepository<br/>(Transactions & Batch Writes)"]
+        R3["Cloud Firestore + FCM + WorkManager<br/>(users / teams / seats / broadcasts)"]
+        R4["Hybrid OTA Auto-Update<br/>(GitHub Releases + FileProvider)"]
+    end
+
+    B -.-> R1
+    H -.-> R2
+    J -.-> R2
+    K -.-> R2
+    L -.-> R2
+    O -.-> R2
+    R1 --> R3
+    R2 --> R3
+    C -.-> R4
+```
 
 ---
 
