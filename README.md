@@ -153,7 +153,7 @@ flowchart TD
 
 1. عمل Clone للمشروع:
    ```bash
-   git clone https://github.com/YOUR_USERNAME/TeamSeat-App.git
+   git clone https://github.com/YousefEl-Basuony/TeamSeat-App.git
    ```
 2. فتح المشروع في **Android Studio** وإضافة ملف `google-services.json` الخاص بمشروع Firebase داخل مجلد `app/`.
 3. تشغيل الاختبارات وبناء نسخة الـ APK:

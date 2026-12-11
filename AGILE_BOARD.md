@@ -1,8 +1,6 @@
 # 📋 TeamSeat (StackMates) — لوحة الـ Agile الرسمية (4 شاشات لكل عضو = 24 شاشة)
 
-> **قاعدة العمل الموحدة:**
-> كل عضو في الفريق مسؤول عن **4 شاشات في فولدره الخاص** بنظام Jetpack Compose مع `@Preview`.
-> لا يوجد أي كود سيرفر أو فايربيز داخل شاشات الـ UI، والبيانات التجريبية جاهزة في `MockDataProvider.kt`.
+> **حالة المشروع:** ✅ مكتمل ومربوط بالكامل بـ **Firebase (Auth / Firestore / FCM / WorkManager)** مع نظام **Hybrid OTA Auto-Update** وتصدير **PDF**.
 
 ---
 
@@ -23,10 +21,10 @@
 ---
 
 ## 🔍 3. مهام خالد (Khaled) — `Screens/explore_khaled`
-* [ ] **[KHALED-1] `HomeScreen.kt` (3 pts):** الصفحة الرئيسية واستعراض كروت التيمات والمقاعد العاجلة.
-* [ ] **[KHALED-2] `SearchAndFilterScreen.kt` (3 pts):** شريط البحث وفلاتر التخصصات (Android, UI/UX...).
-* [ ] **[KHALED-3] `CourseHubScreen.kt` (2 pts):** صفحة المادة الدراسية وتيماتها ونسب الاكتمال.
-* [ ] **[KHALED-4] `TeamDetailsOverviewScreen.kt` (3 pts):** شاشة تفاصيل المشروع ووصف الفكرة قبل فتح خريطة الكراسي.
+* [x] **[KHALED-1] `HomeScreen.kt` (3 pts):** الصفحة الرئيسية واستعراض كروت التيمات والمقاعد العاجلة.
+* [x] **[KHALED-2] `SearchAndFilterScreen.kt` (3 pts):** شريط البحث وفلاتر التخصصات (Android, UI/UX...).
+* [x] **[KHALED-3] `CourseHubScreen.kt` (2 pts):** صفحة المادة الدراسية وتيماتها ونسب الاكتمال.
+* [x] **[KHALED-4] `TeamDetailsOverviewScreen.kt` (3 pts):** شاشة تفاصيل المشروع ووصف الفكرة قبل فتح خريطة الكراسي.
 
 ---
 
@@ -39,15 +37,15 @@
 ---
 
 ## 💺 5. مهام إسراء (Esraa) — `Screens/seatmap_esraa`
-* [ ] **[ESRAA-1] `InteractiveSeatMapScreen.kt` (5 pts):** خريطة المقاعد التفاعلية (كارت القائد 👑 + شبكة عمودين بالألوان 🟢🟡🔵).
-* [ ] **[ESRAA-2] `CreateTeamInfoScreen.kt` (2 pts):** إنشاء تيم خطوة 1 (اسم المشروع والمادة والوصف وتحديد عدد المقاعد).
-* [ ] **[ESRAA-3] `CreateTeamSeatsScreen.kt` (3 pts):** إنشاء تيم خطوة 2 (تخصيص مسمى وتخصص كل كرسي).
-* [ ] **[ESRAA-4] `SeatBookingBottomSheet.kt` (1 pt):** نافذة حجز المقعد المتاح وكتابة رسالة سريعة للقائد.
+* [x] **[ESRAA-1] `InteractiveSeatMapScreen.kt` (5 pts):** خريطة المقاعد التفاعلية (كارت القائد 👑 + شبكة عمودين بالألوان 🟢🟡🔵).
+* [x] **[ESRAA-2] `CreateTeamInfoScreen.kt` (2 pts):** إنشاء تيم خطوة 1 (اسم المشروع والمادة والوصف وتحديد عدد المقاعد).
+* [x] **[ESRAA-3] `CreateTeamSeatsScreen.kt` (3 pts):** إنشاء تيم خطوة 2 (تخصيص مسمى وتخصص كل كرسي).
+* [x] **[ESRAA-4] `SeatBookingBottomSheet.kt` (1 pt):** نافذة حجز المقعد المتاح وكتابة رسالة سريعة للقائد.
 
 ---
 
 ## 📑 6. مهام آلاء (Alaa) — `Screens/workspace_alaa`
-* [ ] **[ALAA-1] `TeamWorkspaceScreen.kt` (3 pts):** لوحة تحكم التيم المعتمد: كروت الأعضاء ونسبة الإنجاز وروابط GitHub و Drive.
-* [ ] **[ALAA-2] `TeamGroupChatScreen.kt` (3 pts):** شاشة المحادثة الجماعية الداخلية للتيم.
-* [ ] **[ALAA-3] `TeamCalendarScreen.kt` (2 pts):** جدول مواعيد التسليمات والمناقشات مع د. محمد كاظم وم. شهد.
-* [ ] **[ALAA-4] `ReviewApplicationsScreen.kt` (3 pts):** شاشة القائد لمراجعة المتقدمين مع أزرار (قبول ✅ / رفض ❌).
+* [x] **[ALAA-1] `TeamWorkspaceScreen.kt` (3 pts):** لوحة تحكم التيم المعتمد: كروت الأعضاء ونسبة الإنجاز وروابط GitHub و Drive.
+* [x] **[ALAA-2] `TeamGroupChatScreen.kt` (3 pts):** شاشة المحادثة الجماعية الداخلية للتيم.
+* [x] **[ALAA-3] `TeamCalendarScreen.kt` (2 pts):** جدول مواعيد التسليمات والمناقشات مع د. محمد كاظم وم. شهد.
+* [x] **[ALAA-4] `ReviewApplicationsScreen.kt` (3 pts):** شاشة القائد لمراجعة المتقدمين مع أزرار (قبول ✅ / رفض ❌).
