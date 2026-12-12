@@ -946,18 +946,31 @@ fun AppNavGraph(
         // 💺 5. شاشات إسراء (Seat Map Engine & Creation Flow)
         // =====================================================================
         composable(ScreenRoutes.SEAT_MAP) {
+            val context = LocalContext.current
             val activeUid = currentUser?.uid ?: FirebaseAuth.getInstance().currentUser?.uid
+            val hasExistingSlotInTeam = !activeUid.isNullOrBlank() && seats.any { seat ->
+                seat.applicantId == activeUid &&
+                    (seat.status == SeatStatus.PENDING || seat.status == SeatStatus.BOOKED)
+            }
             InteractiveSeatMapScreen(
                 team = selectedTeam,
                 seats = seats,
                 isCurrentUserLeader = activeUid == selectedTeam.leaderId,
                 canViewMemberNames = selectedTeam.leaderId == activeUid ||
                     myTeams.any { it.teamId == selectedTeam.teamId },
+                currentUserId = activeUid,
                 onSeatClick = { clickedSeatLabel ->
+<<<<<<< Updated upstream
                     if (selectedTeam.isLocked) {
                         Toast.makeText(
                             appContext,
                             "هذا الفريق مقفول حالياً من قِبل القائد ولا يستقبل طلبات جديدة",
+=======
+                    if (hasExistingSlotInTeam) {
+                        Toast.makeText(
+                            context,
+                            "مش متاح ليك غير مكان واحد",
+>>>>>>> Stashed changes
                             Toast.LENGTH_SHORT
                         ).show()
                         return@InteractiveSeatMapScreen

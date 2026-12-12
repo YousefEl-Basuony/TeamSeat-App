@@ -204,10 +204,28 @@ class FakeTeamSeatRepository : TeamSeatRepository {
         studentName: String,
         note: String
     ): Result<Unit> {
+<<<<<<< Updated upstream
         val targetSeat = _seats.value.firstOrNull { it.id == seatId }
         val targetTeam = targetSeat?.let { s -> _teams.value.firstOrNull { it.teamId == s.teamId } }
         if (targetTeam?.isLocked == true) {
             return Result.failure(IllegalStateException("هذا الفريق مقفول حالياً من قِبل القائد ولا يستقبل طلبات انضمام"))
+=======
+        // TODO (Backend): استبدل بـ Firestore Transaction / Write
+        cleanupExpiredPendingSeats()
+        val targetSeat = _seats.value.firstOrNull { it.id == seatId }
+            ?: return Result.failure(IllegalStateException("المقعد غير موجود"))
+        if (targetSeat.status != SeatStatus.AVAILABLE) {
+            return Result.failure(IllegalStateException("المقعد لم يعد متاحاً للحجز"))
+        }
+
+        val hasExistingSlotInTeam = _seats.value.any { seat ->
+            seat.teamId == targetSeat.teamId &&
+                seat.applicantId == studentId &&
+                (seat.status == SeatStatus.PENDING || seat.status == SeatStatus.BOOKED)
+        }
+        if (hasExistingSlotInTeam) {
+            return Result.failure(IllegalStateException("مش متاح ليك غير مكان واحد"))
+>>>>>>> Stashed changes
         }
 
         val activePendingCount = _seats.value.count {

@@ -288,11 +288,16 @@ fun InteractiveSeatMapScreen(
     seats: List<Seat>,
     isCurrentUserLeader: Boolean,
     canViewMemberNames: Boolean = isCurrentUserLeader,
+    currentUserId: String? = null,
     onSeatClick: (String) -> Unit,
     onOpenWorkspaceClick: () -> Unit,
     onReviewRequestsClick: () -> Unit,
     onBackClick: () -> Unit
 ) {
+    val hasExistingSlotInTeam = !currentUserId.isNullOrBlank() && seats.any { seat ->
+        seat.applicantId == currentUserId &&
+            (seat.status == SeatStatus.PENDING || seat.status == SeatStatus.BOOKED)
+    }
     val mappedSeats = seats.map { seat ->
         val effectiveStatus = when {
             team.isLocked && seat.status != SeatStatus.BOOKED -> SeatMapStatus.LOCKED
@@ -312,6 +317,7 @@ fun InteractiveSeatMapScreen(
         teamName = team.projectName,
         leaderName = if (canViewMemberNames) team.leaderName else "قائد الفريق",
         seats = mappedSeats,
+        hasExistingSlotInTeam = hasExistingSlotInTeam,
         onBack = onBackClick,
         onAvailableSeatClick = { mapped -> onSeatClick(mapped.id) }
     )
@@ -322,6 +328,7 @@ fun InteractiveSeatMapScreen(
     teamName: String = "Alpha Team",
     leaderName: String = "Esraa A.",
     seats: List<SeatMapSeat> = DemoSeats,
+    hasExistingSlotInTeam: Boolean = false,
     onBack: () -> Unit = {},
     onAvailableSeatClick: (SeatMapSeat) -> Unit = {}
 ) {
@@ -379,8 +386,15 @@ fun InteractiveSeatMapScreen(
                                 .staggeredEntrance(rowIndex * 2 + col + 3)
                         ) {
                             if (seat.status == SeatMapStatus.AVAILABLE) {
-                                selectedId = seat.id
-                                onAvailableSeatClick(seat)
+                                if (hasExistingSlotInTeam) {
+                                    scope.launch {
+                                        snackbar.currentSnackbarData?.dismiss()
+                                        snackbar.showSnackbar("مش متاح ليك غير مكان واحد")
+                                    }
+                                } else {
+                                    selectedId = seat.id
+                                    onAvailableSeatClick(seat)
+                                }
                             } else {
                                 scope.launch {
                                     snackbar.currentSnackbarData?.dismiss()

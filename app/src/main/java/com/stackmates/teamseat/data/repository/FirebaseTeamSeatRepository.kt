@@ -242,6 +242,19 @@ class FirebaseTeamSeatRepository(
             if (currentStatus != SeatStatus.AVAILABLE.name) {
                 throw IllegalStateException("المقعد لم يعد متاحاً للحجز")
             }
+<<<<<<< Updated upstream
+=======
+            targetTeamId = snap.getString("teamId").orEmpty()
+            targetRole = snap.getString("roleRequired").orEmpty()
+            val hasExistingSlotInTeam = applicantSeatsSnap.documents.any { doc ->
+                doc.getString("teamId") == targetTeamId &&
+                    (doc.getString("status") == SeatStatus.PENDING.name ||
+                        doc.getString("status") == SeatStatus.BOOKED.name)
+            }
+            if (hasExistingSlotInTeam) {
+                throw IllegalStateException("مش متاح ليك غير مكان واحد")
+            }
+>>>>>>> Stashed changes
             transaction.update(
                 seatRef,
                 mapOf(
