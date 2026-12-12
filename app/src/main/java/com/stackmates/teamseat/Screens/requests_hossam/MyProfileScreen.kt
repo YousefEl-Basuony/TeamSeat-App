@@ -56,11 +56,14 @@ import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SwapHoriz
@@ -74,7 +77,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -123,6 +128,7 @@ import com.stackmates.teamseat.ui.components.TeamSeatBodyMuted
 import com.stackmates.teamseat.ui.components.TeamSeatCard
 import com.stackmates.teamseat.ui.components.TeamSeatCardBorderTeal
 import com.stackmates.teamseat.ui.components.TeamSeatDangerRed
+import com.stackmates.teamseat.ui.components.TeamSeatDividerColor
 import com.stackmates.teamseat.ui.components.TeamSeatPrimaryTeal
 import com.stackmates.teamseat.ui.components.TeamSeatScreenContainer
 import com.stackmates.teamseat.ui.components.TeamSeatSoftTealPill
@@ -275,13 +281,15 @@ fun MyProfileScreen(
                                 .clip(CircleShape)
                                 .background(TeamSeatSurfaceColor)
                                 .border(1.dp, TeamSeatCardBorderTeal, CircleShape)
-                                .bounceClick { showSettingsSheet = true },
+                                .bounceClick {
+                                    onUpdateSettings(appSettings.copy(isDarkMode = !appSettings.isDarkMode))
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Settings,
-                                contentDescription = if (isEn) "Settings" else "الإعدادات",
-                                tint = TeamSeatTitleDark,
+                                imageVector = if (appSettings.isDarkMode) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                contentDescription = if (appSettings.isDarkMode) "الوضع الفاتح" else "الوضع الداكن",
+                                tint = if (appSettings.isDarkMode) TeamSeatWarmOrange else TeamSeatPrimaryTeal,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -375,31 +383,66 @@ fun MyProfileScreen(
                                 modifier = Modifier.weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                // شارة الحالة الخضراء
-                                Surface(
-                                    color = Color(0xFF3E9E8B),
-                                    shape = RoundedCornerShape(50)
+                                // شارة الحالة الخضراء + زر الإعدادات
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    Surface(
+                                        color = Color(0xFF3E9E8B),
+                                        shape = RoundedCornerShape(50)
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.CheckCircle,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(13.dp)
-                                        )
-                                        Text(
-                                            text = if (isTeamMember) "منضم لتيم" else "متاح للتيم",
-                                            fontFamily = TajawalFontFamily,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 11.sp,
-                                            color = Color.White,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.CheckCircle,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Text(
+                                                text = if (isTeamMember) "منضم لتيم" else "متاح للتيم",
+                                                fontFamily = TajawalFontFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 11.sp,
+                                                color = Color.White,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                    }
+
+                                    Surface(
+                                        color = TeamSeatSoftTealPill,
+                                        shape = RoundedCornerShape(50),
+                                        border = BorderStroke(1.dp, TeamSeatCardBorderTeal),
+                                        modifier = Modifier.bounceClick { showSettingsSheet = true }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Settings,
+                                                contentDescription = if (isEn) "Settings" else "الإعدادات",
+                                                tint = TeamSeatPrimaryTeal,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                text = if (isEn) "Settings" else "الإعدادات",
+                                                fontFamily = TajawalFontFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 11.sp,
+                                                color = TeamSeatTitleDark,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
                                     }
                                 }
 
@@ -962,70 +1005,82 @@ fun MyProfileScreen(
                 }
             }
 
-            // 5. زر احفظ التعديلات
+            // 5. زر احفظ التعديلات (يظهر فقط عند التعديل أو وجود تغييرات غير محفوظة)
             item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
-                        .height(52.dp)
-                        .shadow(
-                            elevation = 8.dp,
-                            shape = RoundedCornerShape(50),
-                            ambientColor = TeamSeatPrimaryTeal,
-                            spotColor = TeamSeatPrimaryTeal
-                        )
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(TeamSeatPrimaryTeal, Color(0xFF0D4E55))
-                            )
-                        )
-                        .bounceClick {
-                            val ghErr = com.stackmates.teamseat.core.utils.UrlValidator.validateOrError(githubUrl)
-                            val liErr = com.stackmates.teamseat.core.utils.UrlValidator.validateOrError(linkedinUrl)
-                            if (ghErr != null) {
-                                editingGithub = true
-                                scope.launch { snackbarHostState.showSnackbar("GitHub: $ghErr") }
-                                return@bounceClick
-                            }
-                            if (liErr != null) {
-                                editingLinkedin = true
-                                scope.launch { snackbarHostState.showSnackbar("LinkedIn: $liErr") }
-                                return@bounceClick
-                            }
-                            val normalizedGithub = com.stackmates.teamseat.core.utils.UrlValidator.normalizeUrl(githubUrl)
-                            val normalizedLinkedin = com.stackmates.teamseat.core.utils.UrlValidator.normalizeUrl(linkedinUrl)
-                            githubUrl = normalizedGithub
-                            linkedinUrl = normalizedLinkedin
-                            editingGithub = false
-                            editingLinkedin = false
-                            onSaveChangesClick(selectedRole, normalizedGithub, normalizedLinkedin)
-                            scope.launch {
-                                snackbarHostState.showSnackbar("تمام! حفظنا تعديلات حسابك")
-                            }
-                        },
-                    contentAlignment = Alignment.Center
+                val hasUnsavedChanges = selectedRole != user.roleTag ||
+                    githubUrl.trim() != user.githubUrl.trim() ||
+                    linkedinUrl.trim() != user.linkedinUrl.trim() ||
+                    editingRole || editingGithub || editingLinkedin
+
+                AnimatedVisibility(
+                    visible = hasUnsavedChanges,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                            .height(52.dp)
+                            .shadow(
+                                elevation = 8.dp,
+                                shape = RoundedCornerShape(50),
+                                ambientColor = TeamSeatPrimaryTeal,
+                                spotColor = TeamSeatPrimaryTeal
+                            )
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(TeamSeatPrimaryTeal, Color(0xFF0D4E55))
+                                )
+                            )
+                            .bounceClick {
+                                val ghErr = com.stackmates.teamseat.core.utils.UrlValidator.validateOrError(githubUrl)
+                                val liErr = com.stackmates.teamseat.core.utils.UrlValidator.validateOrError(linkedinUrl)
+                                if (ghErr != null) {
+                                    editingGithub = true
+                                    scope.launch { snackbarHostState.showSnackbar("GitHub: $ghErr") }
+                                    return@bounceClick
+                                }
+                                if (liErr != null) {
+                                    editingLinkedin = true
+                                    scope.launch { snackbarHostState.showSnackbar("LinkedIn: $liErr") }
+                                    return@bounceClick
+                                }
+                                val normalizedGithub = com.stackmates.teamseat.core.utils.UrlValidator.normalizeUrl(githubUrl)
+                                val normalizedLinkedin = com.stackmates.teamseat.core.utils.UrlValidator.normalizeUrl(linkedinUrl)
+                                githubUrl = normalizedGithub
+                                linkedinUrl = normalizedLinkedin
+                                editingRole = false
+                                editingGithub = false
+                                editingLinkedin = false
+                                onSaveChangesClick(selectedRole, normalizedGithub, normalizedLinkedin)
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("تمام! حفظنا تعديلات حسابك")
+                                }
+                            },
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Save,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(19.dp)
-                        )
-                        Text(
-                            text = "احفظ التعديلات",
-                            fontFamily = TajawalFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            fontSize = 15.sp,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Save,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(19.dp)
+                            )
+                            Text(
+                                text = "احفظ التعديلات",
+                                fontFamily = TajawalFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
                 }
             }
@@ -1184,161 +1239,195 @@ fun MyProfileScreen(
     if (showSettingsSheet) {
         ModalBottomSheet(
             onDismissRequest = { showSettingsSheet = false },
-            containerColor = if (appSettings.isDarkMode) Color(0xFF111D20) else TeamSeatBgOffWhite,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+            containerColor = TeamSeatBgOffWhite,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text(
-                    text = if (isEn) "Settings & About" else "الإعدادات وحول التطبيق",
-                    fontFamily = TajawalFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = if (appSettings.isDarkMode) Color(0xFFE6F1F1) else TeamSeatTitleDark,
-                    fontSize = 18.sp
-                )
-
-                TeamSeatCard(contentPadding = 12.dp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.NotificationsActive,
-                            contentDescription = null,
-                            tint = TeamSeatPrimaryTeal
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(TeamSeatSoftTealPill),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = null,
+                                tint = TeamSeatPrimaryTeal,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Column {
                             Text(
-                                text = if (isEn) "Notifications" else "الإشعارات",
+                                text = if (isEn) "Settings" else "الإعدادات",
                                 fontFamily = TajawalFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                color = if (appSettings.isDarkMode) Color(0xFFE6F1F1) else TeamSeatTitleDark,
-                                fontSize = 14.sp
+                                fontWeight = FontWeight.ExtraBold,
+                                color = TeamSeatTitleDark,
+                                fontSize = 18.sp
                             )
                             Text(
-                                text = if (isEn) "Alerts for join requests & updates" else "تنبيهات طلبات الانضمام وتحديثات الفريق",
+                                text = if (isEn) "Customize your TeamSeat experience" else "تحكم في تفضيلات التطبيق",
                                 fontFamily = TajawalFontFamily,
                                 color = TeamSeatBodyMuted,
                                 fontSize = 11.5.sp
                             )
                         }
-                        Switch(
-                            checked = appSettings.notificationsEnabled,
-                            onCheckedChange = { enabled ->
-                                onUpdateSettings(appSettings.copy(notificationsEnabled = enabled))
-                            },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = TeamSeatPrimaryTeal
-                            )
+                    }
+                    IconButton(
+                        onClick = { showSettingsSheet = false },
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(TeamSeatSurfaceColor)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "إغلاق",
+                            tint = TeamSeatTitleDark,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
 
-                TeamSeatCard(contentPadding = 12.dp) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.DarkMode,
-                            contentDescription = null,
-                            tint = TeamSeatPrimaryTeal
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (isEn) "Dark Mode" else "الوضع الداكن (Dark Mode)",
-                                fontFamily = TajawalFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                color = if (appSettings.isDarkMode) Color(0xFFE6F1F1) else TeamSeatTitleDark,
-                                fontSize = 14.sp
-                            )
-                            Text(
-                                text = if (isEn) "Switch between light and dark theme" else "تبديل مظهر التطبيق بين الفاتح والداكن",
-                                fontFamily = TajawalFontFamily,
-                                color = TeamSeatBodyMuted,
-                                fontSize = 11.5.sp
-                            )
-                        }
-                        Switch(
-                            checked = appSettings.isDarkMode,
-                            onCheckedChange = { dark ->
-                                onUpdateSettings(appSettings.copy(isDarkMode = dark))
-                            },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = TeamSeatPrimaryTeal
-                            )
-                        )
-                    }
-                }
-
-                TeamSeatCard(contentPadding = 12.dp) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Language,
-                            contentDescription = null,
-                            tint = TeamSeatPrimaryTeal
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (isEn) "App Language" else "لغة التطبيق",
-                                fontFamily = TajawalFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                color = if (appSettings.isDarkMode) Color(0xFFE6F1F1) else TeamSeatTitleDark,
-                                fontSize = 14.sp
-                            )
-                            Text(
-                                text = if (isEn) "English (EN) / العربية (AR)" else "العربية (AR) / English (EN)",
-                                fontFamily = TajawalFontFamily,
-                                color = TeamSeatBodyMuted,
-                                fontSize = 11.5.sp
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Surface(
-                                color = if (!isEn) TeamSeatPrimaryTeal else TeamSeatSoftTealPill,
-                                shape = RoundedCornerShape(50),
-                                modifier = Modifier.bounceClick {
-                                    onUpdateSettings(appSettings.copy(languageCode = "ar"))
-                                }
+                TeamSeatCard(contentPadding = 14.dp) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(TeamSeatSoftTealPill),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = "عربي",
-                                    fontFamily = TajawalFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (!isEn) Color.White else TeamSeatPrimaryTeal,
-                                    fontSize = 11.5.sp,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                Icon(
+                                    imageVector = Icons.Rounded.NotificationsActive,
+                                    contentDescription = null,
+                                    tint = TeamSeatPrimaryTeal,
+                                    modifier = Modifier.size(19.dp)
                                 )
                             }
-                            Surface(
-                                color = if (isEn) TeamSeatPrimaryTeal else TeamSeatSoftTealPill,
-                                shape = RoundedCornerShape(50),
-                                modifier = Modifier.bounceClick {
-                                    onUpdateSettings(appSettings.copy(languageCode = "en"))
-                                }
-                            ) {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "EN",
+                                    text = if (isEn) "Notifications" else "الإشعارات",
                                     fontFamily = TajawalFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isEn) Color.White else TeamSeatPrimaryTeal,
-                                    fontSize = 11.5.sp,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    color = TeamSeatTitleDark,
+                                    fontSize = 14.sp
                                 )
+                                Text(
+                                    text = if (isEn) "Alerts for join requests & updates" else "تنبيهات طلبات الانضمام وتحديثات الفريق",
+                                    fontFamily = TajawalFontFamily,
+                                    color = TeamSeatBodyMuted,
+                                    fontSize = 11.5.sp
+                                )
+                            }
+                            Switch(
+                                checked = appSettings.notificationsEnabled,
+                                onCheckedChange = { enabled ->
+                                    onUpdateSettings(appSettings.copy(notificationsEnabled = enabled))
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = TeamSeatPrimaryTeal
+                                )
+                            )
+                        }
+
+                        HorizontalDivider(color = TeamSeatDividerColor)
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(TeamSeatSoftTealPill),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Language,
+                                    contentDescription = null,
+                                    tint = TeamSeatPrimaryTeal,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (isEn) "App Language" else "لغة التطبيق",
+                                    fontFamily = TajawalFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TeamSeatTitleDark,
+                                    fontSize = 14.sp
+                                )
+                                Text(
+                                    text = if (isEn) "Arabic / English" else "العربية / English",
+                                    fontFamily = TajawalFontFamily,
+                                    color = TeamSeatBodyMuted,
+                                    fontSize = 11.5.sp
+                                )
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(TeamSeatSoftTealPill)
+                                    .padding(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Surface(
+                                    color = if (!isEn) TeamSeatPrimaryTeal else Color.Transparent,
+                                    shape = RoundedCornerShape(50),
+                                    modifier = Modifier.bounceClick {
+                                        onUpdateSettings(appSettings.copy(languageCode = "ar"))
+                                    }
+                                ) {
+                                    Text(
+                                        text = "عربي",
+                                        fontFamily = TajawalFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (!isEn) Color.White else TeamSeatPrimaryTeal,
+                                        fontSize = 11.5.sp,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                    )
+                                }
+                                Surface(
+                                    color = if (isEn) TeamSeatPrimaryTeal else Color.Transparent,
+                                    shape = RoundedCornerShape(50),
+                                    modifier = Modifier.bounceClick {
+                                        onUpdateSettings(appSettings.copy(languageCode = "en"))
+                                    }
+                                ) {
+                                    Text(
+                                        text = "EN",
+                                        fontFamily = TajawalFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isEn) Color.White else TeamSeatPrimaryTeal,
+                                        fontSize = 11.5.sp,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                    )
+                                }
                             }
                         }
                     }

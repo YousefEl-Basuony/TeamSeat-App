@@ -224,10 +224,6 @@ fun MainAppShell(
                             onExploreClick = { selectedTab = 1 },
                             onMyTeamClick = { selectedTab = 2 },
                             onProfileClick = { selectedTab = 3 },
-                            isDarkMode = appSettings.isDarkMode,
-                            onToggleDarkMode = {
-                                onUpdateSettings(appSettings.copy(isDarkMode = !appSettings.isDarkMode))
-                            },
                             showBottomBar = false
                         )
 

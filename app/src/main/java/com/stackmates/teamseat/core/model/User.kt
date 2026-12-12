@@ -13,7 +13,7 @@ data class User(
     val githubUrl: String = "",
     val linkedinUrl: String = "",
     val isLeader: Boolean = false,
-    val avatarEmoji: String = if (isLeader) "👨‍💻" else "👩‍💻",
+    val avatarEmoji: String = "👨‍💻",
     val major: String = "علوم حاسب (Computer Science)",
     val isBanned: Boolean = false,
     val isAdmin: Boolean = false,

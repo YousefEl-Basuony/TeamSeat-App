@@ -43,7 +43,7 @@ data class TeamChatMessage(
     val teamId: String = "",
     val senderId: String = "",
     val senderName: String = "",
-    val senderAvatarEmoji: String = "👩‍💻",
+    val senderAvatarEmoji: String = "👨‍💻",
     val senderPhotoBase64: String = "",
     val text: String = "",
     val timeLabel: String = "",
