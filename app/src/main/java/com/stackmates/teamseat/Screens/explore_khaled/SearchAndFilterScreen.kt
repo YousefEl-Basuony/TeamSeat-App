@@ -382,7 +382,7 @@ private fun SearchTeamResultCard(
     } == true
 
     TeamSeatCard(
-        isWarmHighlight = team.isLocked,
+        isWarmHighlight = team.isLocked || availableSeats == 0,
         contentPadding = 14.dp,
         onClick = onClick
     ) {
@@ -523,7 +523,12 @@ private fun SearchTeamResultCard(
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
-                            text = if (team.isLocked) "مكتمل" else "متاح $availableSeats مقاعد",
+                            text = when {
+                                team.isCompleted -> "تم تنفيذه ✓"
+                                team.isLocked -> "مقفول 🔒"
+                                availableSeats == 0 -> "مكتمل"
+                                else -> "متاح $availableSeats مقاعد"
+                            },
                             fontFamily = TajawalFontFamily,
                             fontWeight = FontWeight.Bold,
                             color = TeamSeatPrimaryTeal,

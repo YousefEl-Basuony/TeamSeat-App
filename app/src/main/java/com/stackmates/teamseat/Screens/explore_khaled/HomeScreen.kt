@@ -100,6 +100,15 @@ private val IconSquareBg: Color get() = TeamSeatSoftTealPill
 private val OnlineGreen = Color(0xFF10B981)
 private val BadgeRed = Color(0xFFEF4444)
 
+private fun Team.bookedSeatsCount(): Int = when {
+    memberIds.isNotEmpty() -> memberIds.size.coerceIn(1, totalSeats.coerceAtLeast(1))
+    teamId == MockDataProvider.sampleTeam.teamId ->
+        MockDataProvider.sampleSeats.count { it.status == SeatStatus.BOOKED }.coerceAtLeast(1)
+    else -> 1
+}
+
+private fun Team.isTeamFull(): Boolean = totalSeats > 0 && bookedSeatsCount() >= totalSeats
+
 /**
  * 🔍 المسؤول عن الشاشة: خالد (Khaled) — [KHALED-1]
  * الشاشة الرئيسية لاستكشاف الفرق والمشاريع (HomeScreen)
@@ -138,8 +147,8 @@ fun HomeScreen(
 
     val filteredTeams = remember(teams, selectedFilter) {
         when (selectedFilter) {
-            "متاح الآن" -> teams.filter { !it.isLocked && !it.isCompleted }
-            "مكتمل" -> teams.filter { it.isLocked && !it.isCompleted }
+            "متاح الآن" -> teams.filter { !it.isLocked && !it.isCompleted && !it.isTeamFull() }
+            "مكتمل" -> teams.filter { (it.isLocked || it.isTeamFull()) && !it.isCompleted }
             "تم تنفيذه" -> teams.filter { it.isCompleted }
             else -> teams
         }
@@ -315,7 +324,7 @@ fun HomeScreen(
                             label = "stat1"
                         )
                         val needMembersCount by animateIntAsState(
-                            targetValue = teams.count { !it.isLocked },
+                            targetValue = teams.count { !it.isLocked && !it.isCompleted && !it.isTeamFull() },
                             animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
                             label = "stat2"
                         )
