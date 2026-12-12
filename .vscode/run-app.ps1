@@ -1,4 +1,4 @@
-﻿# TeamSeat local emulator & APK launch helper
+# TeamSeat local emulator & APK launch helper
 $ErrorActionPreference = "Stop"
 $projectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $projectRoot
