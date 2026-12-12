@@ -29,7 +29,8 @@ interface AuthRepository {
         name: String,
         studentId: String,
         roleTag: String,
-        major: String = "CS"
+        major: String = "CS",
+        isLeader: Boolean = false
     ): Result<User>
     suspend fun updateProfile(
         roleTag: String,
@@ -38,6 +39,7 @@ interface AuthRepository {
         name: String? = null
     ): Result<User>
     suspend fun updateAvatar(avatarEmoji: String, photoBase64: String = ""): Result<User>
+    suspend fun sendPasswordResetEmail(email: String): Result<Unit>
     fun logout()
     fun switchDemoPersona()
 }
@@ -87,13 +89,15 @@ class FakeAuthRepository : AuthRepository {
         name: String,
         studentId: String,
         roleTag: String,
-        major: String
+        major: String,
+        isLeader: Boolean
     ): Result<User> {
         val updated = (_currentUser.value ?: MockDataProvider.saraStudent).copy(
             name = name,
             studentId = studentId,
             roleTag = roleTag,
-            major = major
+            major = major,
+            isLeader = isLeader
         )
         _currentUser.value = updated
         return Result.success(updated)
@@ -123,6 +127,15 @@ class FakeAuthRepository : AuthRepository {
         )
         _currentUser.value = updated
         return Result.success(updated)
+    }
+
+    override suspend fun sendPasswordResetEmail(email: String): Result<Unit> {
+        val clean = email.trim()
+        val emailRegex = Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
+        if (!emailRegex.matches(clean)) {
+            return Result.failure(IllegalArgumentException("يرجى إدخال بريد إلكتروني صحيح"))
+        }
+        return Result.success(Unit)
     }
 
     override fun logout() {

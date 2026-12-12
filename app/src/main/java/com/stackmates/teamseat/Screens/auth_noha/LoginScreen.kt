@@ -41,8 +41,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stackmates.teamseat.core.theme.*
-import com.stackmates.teamseat.ui.components.StaggeredAnimatedItem
-import com.stackmates.teamseat.ui.components.bounceClick
+import com.stackmates.teamseat.ui.components.*
 
 /**
  * 🌸 شاشة تسجيل الدخول (Login Screen)
@@ -56,6 +55,7 @@ fun LoginScreen(
     onLoginSuccess: () -> Unit = {},
     onNavigateToRegister: () -> Unit = {},
     onForgotPassword: () -> Unit = {},
+    onSendPasswordReset: (email: String, onFinished: (Result<Unit>) -> Unit) -> Unit = { _, cb -> cb(Result.success(Unit)) },
     onGoogleSignInClick: () -> Unit = {},
     errorMessage: String? = null,
     isLoading: Boolean = false
@@ -63,12 +63,16 @@ fun LoginScreen(
     var emailOrId by remember(initialEmail) { mutableStateOf(initialEmail) }
     var password by remember { mutableStateOf("") }
     var isPasswordVisible by remember { mutableStateOf(false) }
+    var showForgotPasswordDialog by remember { mutableStateOf(false) }
+    var resetEmailInput by remember { mutableStateOf("") }
+    var isResetLoading by remember { mutableStateOf(false) }
+    var resetFeedback by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(WarmCream)
+                .background(if (appDarkModeEnabled) TeamSeatBgOffWhite else WarmCream)
         ) {
             // 1. خلفية التموجات الانسيابية الهادئة في الزوايا لمنع الفراغ
             LoginFluidBackground()
@@ -254,7 +258,12 @@ fun LoginScreen(
                                 color = DeepTeal,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.clickable { onForgotPassword() }
+                                modifier = Modifier.clickable {
+                                    resetEmailInput = if (emailOrId.contains("@")) emailOrId.trim() else ""
+                                    resetFeedback = null
+                                    showForgotPasswordDialog = true
+                                    onForgotPassword()
+                                }
                             )
                         }
                     }
@@ -392,6 +401,118 @@ fun LoginScreen(
                     modifier = Modifier.clickable { onNavigateToRegister() }
                 )
             }
+        }
+
+        if (showForgotPasswordDialog) {
+            AlertDialog(
+                onDismissRequest = { if (!isResetLoading) showForgotPasswordDialog = false },
+                containerColor = TeamSeatSurfaceColor,
+                title = {
+                    Text(
+                        text = "استعادة كلمة المرور",
+                        fontFamily = TajawalFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = TeamSeatTitleDark,
+                        fontSize = 17.sp
+                    )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "أدخل بريدك الإلكتروني المسجل وسنرسل لك رابطاً لإعادة تعيين كلمة المرور.",
+                            fontFamily = TajawalFontFamily,
+                            color = TeamSeatBodyMuted,
+                            fontSize = 13.sp
+                        )
+                        OutlinedTextField(
+                            value = resetEmailInput,
+                            onValueChange = {
+                                resetEmailInput = it
+                                resetFeedback = null
+                            },
+                            singleLine = true,
+                            enabled = !isResetLoading,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                            label = { Text("البريد الإلكتروني", fontFamily = TajawalFontFamily) },
+                            placeholder = { Text("example@domain.com", fontFamily = TajawalFontFamily) },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = TeamSeatPrimaryTeal,
+                                unfocusedBorderColor = TeamSeatCardBorderTeal,
+                                focusedTextColor = TeamSeatTitleDark,
+                                unfocusedTextColor = TeamSeatTitleDark,
+                                focusedLabelColor = TeamSeatPrimaryTeal,
+                                unfocusedLabelColor = TeamSeatBodyMuted
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        resetFeedback?.let { (isSuccess, msg) ->
+                            Text(
+                                text = msg,
+                                fontFamily = TajawalFontFamily,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 12.5.sp,
+                                color = if (isSuccess) TeamSeatPrimaryTeal else TeamSeatDangerRed
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        enabled = !isResetLoading,
+                        onClick = {
+                            val clean = resetEmailInput.trim()
+                            val emailRegex = Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
+                            if (!emailRegex.matches(clean)) {
+                                resetFeedback = false to "يرجى إدخال بريد إلكتروني صحيح"
+                                return@Button
+                            }
+                            isResetLoading = true
+                            resetFeedback = null
+                            onSendPasswordReset(clean) { result ->
+                                isResetLoading = false
+                                if (result.isSuccess) {
+                                    resetFeedback = true to "تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني"
+                                } else {
+                                    resetFeedback = false to (result.exceptionOrNull()?.localizedMessage
+                                        ?: "تعذر إرسال رابط إعادة التعيين")
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = TeamSeatPrimaryTeal)
+                    ) {
+                        if (isResetLoading) {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        } else {
+                            Text(
+                                text = "إرسال الرابط",
+                                fontFamily = TajawalFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
+                },
+                dismissButton = {
+                    OutlinedButton(
+                        enabled = !isResetLoading,
+                        onClick = { showForgotPasswordDialog = false },
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, TeamSeatCardBorderTeal)
+                    ) {
+                        Text(
+                            text = "إغلاق",
+                            fontFamily = TajawalFontFamily,
+                            color = TeamSeatTitleDark
+                        )
+                    }
+                }
+            )
         }
         }
     }

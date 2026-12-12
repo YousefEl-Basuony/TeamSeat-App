@@ -135,8 +135,8 @@ fun TeamWorkspaceScreen(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         TeamSeatScreenContainer(
             topBar = {
-                CenterAlignedTopAppBar(
-                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                androidx.compose.material3.TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = Color.Transparent
                     ),
                     navigationIcon = {
@@ -149,21 +149,26 @@ fun TeamWorkspaceScreen(
                         }
                     },
                     title = {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(end = 4.dp),
+                            horizontalAlignment = Alignment.Start
+                        ) {
                             Text(
                                 text = "مساحة عمل التيم",
                                 fontFamily = TajawalFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 19.sp,
+                                fontSize = 18.sp,
                                 color = TeamSeatTitleDark,
                                 maxLines = 1,
-                                softWrap = false
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = team.projectName,
                                 fontFamily = TajawalFontFamily,
                                 fontWeight = FontWeight.Medium,
-                                fontSize = 12.5.sp,
+                                fontSize = 12.sp,
                                 color = TeamSeatPrimaryTeal,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -172,21 +177,30 @@ fun TeamWorkspaceScreen(
                     },
                     actions = {
                         if (isLeader) {
-                            IconButton(onClick = { onToggleLockTeamClick(!team.isLocked) }) {
+                            IconButton(
+                                onClick = { onToggleLockTeamClick(!team.isLocked) },
+                                modifier = Modifier.size(38.dp)
+                            ) {
                                 Icon(
                                     imageVector = if (team.isLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
                                     contentDescription = if (team.isLocked) "فتح التيم" else "قفل التيم",
                                     tint = if (team.isLocked) TeamSeatWarmOrange else TeamSeatPrimaryTeal
                                 )
                             }
-                            IconButton(onClick = { showEditDetailsDialog = true }) {
+                            IconButton(
+                                onClick = { showEditDetailsDialog = true },
+                                modifier = Modifier.size(38.dp)
+                            ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Edit,
                                     contentDescription = "تعديل بيانات وروابط التيم",
                                     tint = TeamSeatPrimaryTeal
                                 )
                             }
-                            IconButton(onClick = { showDeleteTeamDialog = true }) {
+                            IconButton(
+                                onClick = { showDeleteTeamDialog = true },
+                                modifier = Modifier.size(38.dp)
+                            ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Delete,
                                     contentDescription = "حذف التيم",
@@ -194,7 +208,10 @@ fun TeamWorkspaceScreen(
                                 )
                             }
                         } else {
-                            IconButton(onClick = { showLeaveTeamDialog = true }) {
+                            IconButton(
+                                onClick = { showLeaveTeamDialog = true },
+                                modifier = Modifier.size(38.dp)
+                            ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.ExitToApp,
                                     contentDescription = "مغادرة الفريق",
@@ -202,7 +219,10 @@ fun TeamWorkspaceScreen(
                                 )
                             }
                         }
-                        IconButton(onClick = onOpenChatClick) {
+                        IconButton(
+                            onClick = onOpenChatClick,
+                            modifier = Modifier.size(38.dp)
+                        ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Chat,
                                 contentDescription = "شات الفريق",
@@ -877,9 +897,13 @@ fun TeamWorkspaceScreen(
             var githubInput by remember(team.teamId, team.githubRepo) { mutableStateOf(team.githubRepo) }
             var driveInput by remember(team.teamId, team.driveFolder) { mutableStateOf(team.driveFolder) }
             var completedInput by remember(team.teamId, team.isCompleted) { mutableStateOf(team.isCompleted) }
+            val githubErr = com.stackmates.teamseat.core.utils.UrlValidator.validateOrError(githubInput)
+            val driveErr = com.stackmates.teamseat.core.utils.UrlValidator.validateOrError(driveInput)
+            val linksValid = githubErr == null && driveErr == null
 
             AlertDialog(
                 onDismissRequest = { showEditDetailsDialog = false },
+                containerColor = TeamSeatSurfaceColor,
                 title = {
                     Text(
                         text = "تعديل الإشراف وروابط المشروع",
@@ -906,12 +930,20 @@ fun TeamWorkspaceScreen(
                             value = githubInput,
                             onValueChange = { githubInput = it },
                             singleLine = true,
+                            isError = githubErr != null,
+                            supportingText = githubErr?.let { err ->
+                                { Text(err, fontFamily = TajawalFontFamily, color = TeamSeatDangerRed, fontSize = 11.5.sp) }
+                            },
                             label = { Text("رابط GitHub", fontFamily = TajawalFontFamily) }
                         )
                         androidx.compose.material3.OutlinedTextField(
                             value = driveInput,
                             onValueChange = { driveInput = it },
                             singleLine = true,
+                            isError = driveErr != null,
+                            supportingText = driveErr?.let { err ->
+                                { Text(err, fontFamily = TajawalFontFamily, color = TeamSeatDangerRed, fontSize = 11.5.sp) }
+                            },
                             label = { Text("رابط Google Drive", fontFamily = TajawalFontFamily) }
                         )
                         Row(
@@ -934,12 +966,14 @@ fun TeamWorkspaceScreen(
                 },
                 confirmButton = {
                     Button(
+                        enabled = linksValid,
                         onClick = {
+                            if (!linksValid) return@Button
                             onUpdateTeamDetailsClick(
                                 docInput,
                                 taInput,
-                                githubInput,
-                                driveInput,
+                                com.stackmates.teamseat.core.utils.UrlValidator.normalizeUrl(githubInput),
+                                com.stackmates.teamseat.core.utils.UrlValidator.normalizeUrl(driveInput),
                                 completedInput
                             )
                             showEditDetailsDialog = false

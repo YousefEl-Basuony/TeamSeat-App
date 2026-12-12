@@ -2,6 +2,7 @@ package com.stackmates.teamseat.Screens.seatmap_esraa
 
 import com.stackmates.teamseat.core.theme.TajawalFontFamily
 import com.stackmates.teamseat.core.theme.TeamSeatTheme
+import com.stackmates.teamseat.ui.components.*
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -224,8 +225,9 @@ private fun Modifier.bounceClick(onClick: () -> Unit): Modifier {
         )
 }
 
+@Composable
 private fun Modifier.screenBackground(): Modifier =
-    background(Brush.verticalGradient(listOf(Cream, Mist)))
+    background(Brush.verticalGradient(listOf(TeamSeatBgOffWhite, TeamSeatWaveMint)))
 
 @Composable
 private fun GradientButton(
@@ -282,14 +284,16 @@ private fun GradientButton(
 
 @Composable
 private fun fieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = Teal,
-    unfocusedBorderColor = Turquoise,
-    focusedLabelColor = Teal,
-    unfocusedLabelColor = Teal.copy(alpha = 0.8f),
-    cursorColor = Teal,
-    focusedContainerColor = Color.White,
-    unfocusedContainerColor = Color.White,
-    disabledContainerColor = Color.White.copy(alpha = 0.6f)
+    focusedBorderColor = TeamSeatPrimaryTeal,
+    unfocusedBorderColor = TeamSeatCardBorderTeal,
+    focusedLabelColor = TeamSeatPrimaryTeal,
+    unfocusedLabelColor = TeamSeatBodyMuted,
+    focusedTextColor = TeamSeatTitleDark,
+    unfocusedTextColor = TeamSeatTitleDark,
+    cursorColor = TeamSeatPrimaryTeal,
+    focusedContainerColor = TeamSeatSurfaceColor,
+    unfocusedContainerColor = TeamSeatSurfaceColor,
+    disabledContainerColor = TeamSeatSurfaceColor.copy(alpha = 0.6f)
 )
 
 @Composable
@@ -436,12 +440,18 @@ fun CreateTeamInfoScreen(
                 shape = RoundedCornerShape(14.dp),
                 colors = fieldColors()
             )
+            val githubErr = com.stackmates.teamseat.core.utils.UrlValidator.validateOrError(github)
+            val driveErr = com.stackmates.teamseat.core.utils.UrlValidator.validateOrError(drive)
             OutlinedTextField(
                 value = github,
                 onValueChange = { github = it },
                 label = { Text("رابط GitHub Repo (اختياري)") },
                 textStyle = LocalTextStyle.current.copy(fontFamily = TajawalFontFamily),
                 singleLine = true,
+                isError = githubErr != null,
+                supportingText = githubErr?.let { err ->
+                    { Text(err, fontFamily = TajawalFontFamily, color = Color(0xFFC62828), fontSize = 11.5.sp) }
+                },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
                 colors = fieldColors()
@@ -452,6 +462,10 @@ fun CreateTeamInfoScreen(
                 label = { Text("رابط Google Drive (اختياري)") },
                 textStyle = LocalTextStyle.current.copy(fontFamily = TajawalFontFamily),
                 singleLine = true,
+                isError = driveErr != null,
+                supportingText = driveErr?.let { err ->
+                    { Text(err, fontFamily = TajawalFontFamily, color = Color(0xFFC62828), fontSize = 11.5.sp) }
+                },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
                 colors = fieldColors()
@@ -462,7 +476,7 @@ fun CreateTeamInfoScreen(
                     .fillMaxWidth()
                     .staggeredEntrance(4)
                     .clip(RoundedCornerShape(20.dp))
-                    .background(Color.White)
+                    .background(TeamSeatSurfaceColor)
                     .padding(16.dp)
             ) {
                 Row(
@@ -473,7 +487,7 @@ fun CreateTeamInfoScreen(
                     Text(
                         text = "Required Seat Count",
                         fontWeight = FontWeight.SemiBold,
-                        color = Navy
+                        color = TeamSeatTitleDark
                     )
                     Box(
                         modifier = Modifier
@@ -509,19 +523,19 @@ fun CreateTeamInfoScreen(
                     valueRange = 2f..8f,
                     steps = 5,
                     colors = SliderDefaults.colors(
-                        thumbColor = Teal,
-                        activeTrackColor = Teal,
-                        inactiveTrackColor = Aqua,
-                        activeTickColor = Cream,
-                        inactiveTickColor = Turquoise
+                        thumbColor = TeamSeatPrimaryTeal,
+                        activeTrackColor = TeamSeatPrimaryTeal,
+                        inactiveTrackColor = TeamSeatSoftTealPill,
+                        activeTickColor = TeamSeatBgOffWhite,
+                        inactiveTickColor = TeamSeatCardBorderTeal
                     )
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(text = "2", fontSize = 12.sp, color = Navy)
-                    Text(text = "8", fontSize = 12.sp, color = Navy)
+                    Text(text = "2", fontSize = 12.sp, color = TeamSeatTitleDark)
+                    Text(text = "8", fontSize = 12.sp, color = TeamSeatTitleDark)
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 SeatPreviewRow(count = count)
@@ -529,12 +543,15 @@ fun CreateTeamInfoScreen(
 
             GradientButton(
                 text = "Next",
-                enabled = valid,
+                enabled = valid && githubErr == null && driveErr == null,
                 modifier = Modifier.staggeredEntrance(5),
                 onClick = {
+                    if (githubErr != null || driveErr != null) return@GradientButton
+                    val normalizedGithub = com.stackmates.teamseat.core.utils.UrlValidator.normalizeUrl(github)
+                    val normalizedDrive = com.stackmates.teamseat.core.utils.UrlValidator.normalizeUrl(drive)
                     val detailsHandler = onNextWithDetails
                     if (detailsHandler != null) {
-                        detailsHandler(name, course, desc, count, doctor, ta, github, drive)
+                        detailsHandler(name, course, desc, count, doctor, ta, normalizedGithub, normalizedDrive)
                     } else {
                         onNext(name, course, desc, count)
                     }

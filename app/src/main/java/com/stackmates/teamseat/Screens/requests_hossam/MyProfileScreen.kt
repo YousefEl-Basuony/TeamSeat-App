@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -151,7 +152,7 @@ fun MyProfileScreen(
     onLogoutClick: () -> Unit = {},
     onOpenDemoCenterClick: () -> Unit = {},
     onOpenSuperAdminClick: () -> Unit = {},
-    adminPasscodeHash: String = "de22ca1b8761d7e31493b7795d0f2212ccc8e69321660824eef0fce4c4e9e458",
+    adminPasscodeHash: String = "3c2774588f8cc75b8caa40de450487710538f2482df5d9c26e0e0f45337cf2f8",
     onBackClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -457,7 +458,7 @@ fun MyProfileScreen(
 
                                 // شارة التخصص
                                 Surface(
-                                    color = Color(0xFFF3F9F9),
+                                    color = TeamSeatSoftTealPill,
                                     shape = RoundedCornerShape(10.dp),
                                     border = BorderStroke(1.dp, TeamSeatCardBorderTeal)
                                 ) {
@@ -663,7 +664,7 @@ fun MyProfileScreen(
                                         .clip(RoundedCornerShape(50))
                                         .bounceClick { editingRole = !editingRole },
                                     shape = RoundedCornerShape(50),
-                                    color = Color.White,
+                                    color = TeamSeatSurfaceColor,
                                     border = BorderStroke(1.dp, TeamSeatCardBorderTeal)
                                 ) {
                                     Row(
@@ -700,7 +701,7 @@ fun MyProfileScreen(
                                             .clip(RoundedCornerShape(50))
                                             .bounceClick { editingRole = true },
                                         shape = RoundedCornerShape(50),
-                                        color = Color.White,
+                                        color = TeamSeatSurfaceColor,
                                         border = BorderStroke(1.dp, TeamSeatCardBorderTeal),
                                         shadowElevation = 2.dp
                                     ) {
@@ -851,10 +852,22 @@ fun MyProfileScreen(
                                 enter = expandVertically() + fadeIn(),
                                 exit = shrinkVertically() + fadeOut()
                             ) {
+                                val githubError = com.stackmates.teamseat.core.utils.UrlValidator.validateOrError(githubUrl)
                                 OutlinedTextField(
                                     value = githubUrl,
                                     onValueChange = { githubUrl = it },
                                     singleLine = true,
+                                    isError = githubError != null,
+                                    supportingText = githubError?.let { err ->
+                                        {
+                                            Text(
+                                                text = err,
+                                                fontFamily = TajawalFontFamily,
+                                                color = TeamSeatDangerRed,
+                                                fontSize = 11.5.sp
+                                            )
+                                        }
+                                    },
                                     placeholder = {
                                         Text(
                                             text = "https://github.com/username",
@@ -903,10 +916,22 @@ fun MyProfileScreen(
                                 enter = expandVertically() + fadeIn(),
                                 exit = shrinkVertically() + fadeOut()
                             ) {
+                                val linkedinError = com.stackmates.teamseat.core.utils.UrlValidator.validateOrError(linkedinUrl)
                                 OutlinedTextField(
                                     value = linkedinUrl,
                                     onValueChange = { linkedinUrl = it },
                                     singleLine = true,
+                                    isError = linkedinError != null,
+                                    supportingText = linkedinError?.let { err ->
+                                        {
+                                            Text(
+                                                text = err,
+                                                fontFamily = TajawalFontFamily,
+                                                color = TeamSeatDangerRed,
+                                                fontSize = 11.5.sp
+                                            )
+                                        }
+                                    },
                                     placeholder = {
                                         Text(
                                             text = "https://linkedin.com/in/username",
@@ -957,9 +982,25 @@ fun MyProfileScreen(
                             )
                         )
                         .bounceClick {
+                            val ghErr = com.stackmates.teamseat.core.utils.UrlValidator.validateOrError(githubUrl)
+                            val liErr = com.stackmates.teamseat.core.utils.UrlValidator.validateOrError(linkedinUrl)
+                            if (ghErr != null) {
+                                editingGithub = true
+                                scope.launch { snackbarHostState.showSnackbar("GitHub: $ghErr") }
+                                return@bounceClick
+                            }
+                            if (liErr != null) {
+                                editingLinkedin = true
+                                scope.launch { snackbarHostState.showSnackbar("LinkedIn: $liErr") }
+                                return@bounceClick
+                            }
+                            val normalizedGithub = com.stackmates.teamseat.core.utils.UrlValidator.normalizeUrl(githubUrl)
+                            val normalizedLinkedin = com.stackmates.teamseat.core.utils.UrlValidator.normalizeUrl(linkedinUrl)
+                            githubUrl = normalizedGithub
+                            linkedinUrl = normalizedLinkedin
                             editingGithub = false
                             editingLinkedin = false
-                            onSaveChangesClick(selectedRole, githubUrl, linkedinUrl)
+                            onSaveChangesClick(selectedRole, normalizedGithub, normalizedLinkedin)
                             scope.launch {
                                 snackbarHostState.showSnackbar("تمام! حفظنا تعديلات حسابك")
                             }
@@ -1558,43 +1599,116 @@ fun MyProfileScreen(
     }
 
     if (showAdminPasscodeDialog) {
+        val shakeOffset = remember { androidx.compose.animation.core.Animatable(0f) }
         AlertDialog(
             onDismissRequest = { showAdminPasscodeDialog = false },
+            containerColor = TeamSeatSurfaceColor,
             title = {
-                Text(
-                    text = if (isEn) "Admin Verification" else "تأكيد دخول المسؤول",
-                    fontFamily = TajawalFontFamily,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(TeamSeatSoftTealPill),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AdminPanelSettings,
+                            contentDescription = null,
+                            tint = TeamSeatPrimaryTeal,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = if (isEn) "Admin Verification" else "تأكيد دخول المسؤول",
+                            fontFamily = TajawalFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            color = TeamSeatTitleDark,
+                            fontSize = 17.sp
+                        )
+                        Text(
+                            text = if (isEn) "Executive Dashboard Access" else "الوصول إلى لوحة تحكم الإدارة",
+                            fontFamily = TajawalFontFamily,
+                            color = TeamSeatBodyMuted,
+                            fontSize = 11.5.sp
+                        )
+                    }
+                }
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.offset(x = shakeOffset.value.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Text(
-                        text = if (isEn) "Enter Admin password to continue" else "أدخل كلمة مرور المسؤول للمتابعة",
+                        text = if (isEn) "Enter the 6-digit Admin PIN to continue" else "أدخل رمز الدخول (PIN) للمسؤول للمتابعة",
                         fontFamily = TajawalFontFamily,
                         fontSize = 13.sp,
                         color = TeamSeatBodyMuted
                     )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        repeat(6) { idx ->
+                            val filled = idx < adminPasscodeInput.length
+                            Box(
+                                modifier = Modifier
+                                    .padding(horizontal = 5.dp)
+                                    .size(if (filled) 14.dp else 12.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        when {
+                                            adminPasscodeError != null -> TeamSeatDangerRed
+                                            filled -> TeamSeatPrimaryTeal
+                                            else -> TeamSeatCardBorderTeal
+                                        }
+                                    )
+                            )
+                        }
+                    }
                     OutlinedTextField(
                         value = adminPasscodeInput,
                         onValueChange = {
-                            adminPasscodeInput = it
-                            adminPasscodeError = null
+                            if (it.length <= 16) {
+                                adminPasscodeInput = it
+                                adminPasscodeError = null
+                            }
                         },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword
+                        ),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = TeamSeatPrimaryTeal,
+                            unfocusedBorderColor = TeamSeatCardBorderTeal,
+                            focusedTextColor = TeamSeatTitleDark,
+                            unfocusedTextColor = TeamSeatTitleDark,
+                            focusedLabelColor = TeamSeatPrimaryTeal,
+                            unfocusedLabelColor = TeamSeatBodyMuted,
+                            cursorColor = TeamSeatPrimaryTeal
+                        ),
                         label = {
                             Text(
-                                text = if (isEn) "Password" else "كلمة المرور",
+                                text = if (isEn) "Admin PIN" else "رمز المسؤول",
                                 fontFamily = TajawalFontFamily
                             )
                         },
-                        isError = adminPasscodeError != null
+                        isError = adminPasscodeError != null,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     if (adminPasscodeError != null) {
                         Text(
                             text = adminPasscodeError.orEmpty(),
                             fontFamily = TajawalFontFamily,
+                            fontWeight = FontWeight.Medium,
                             color = TeamSeatDangerRed,
                             fontSize = 12.sp
                         )
@@ -1611,23 +1725,35 @@ fun MyProfileScreen(
                             showAdminPasscodeDialog = false
                             onOpenSuperAdminClick()
                         } else {
-                            adminPasscodeError = if (isEn) "Incorrect password" else "كلمة المرور غير صحيحة"
+                            adminPasscodeError = if (isEn) "Incorrect PIN, please try again" else "رمز الدخول غير صحيح، حاول مرة أخرى"
+                            scope.launch {
+                                listOf(-18f, 18f, -14f, 14f, -8f, 8f, 0f).forEach { target ->
+                                    shakeOffset.animateTo(target, androidx.compose.animation.core.tween(45))
+                                }
+                            }
                         }
                     },
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = TeamSeatPrimaryTeal)
                 ) {
                     Text(
-                        text = if (isEn) "Enter" else "دخول",
+                        text = if (isEn) "Unlock" else "دخول",
                         fontFamily = TajawalFontFamily,
+                        fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
                 }
             },
             dismissButton = {
-                OutlinedButton(onClick = { showAdminPasscodeDialog = false }) {
+                OutlinedButton(
+                    onClick = { showAdminPasscodeDialog = false },
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, TeamSeatCardBorderTeal)
+                ) {
                     Text(
                         text = if (isEn) "Cancel" else "إلغاء",
-                        fontFamily = TajawalFontFamily
+                        fontFamily = TajawalFontFamily,
+                        color = TeamSeatTitleDark
                     )
                 }
             }

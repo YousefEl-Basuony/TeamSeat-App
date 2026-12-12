@@ -242,10 +242,6 @@ class FirebaseTeamSeatRepository(
             if (currentStatus != SeatStatus.AVAILABLE.name) {
                 throw IllegalStateException("المقعد لم يعد متاحاً للحجز")
             }
-<<<<<<< Updated upstream
-=======
-            targetTeamId = snap.getString("teamId").orEmpty()
-            targetRole = snap.getString("roleRequired").orEmpty()
             val hasExistingSlotInTeam = applicantSeatsSnap.documents.any { doc ->
                 doc.getString("teamId") == targetTeamId &&
                     (doc.getString("status") == SeatStatus.PENDING.name ||
@@ -254,7 +250,6 @@ class FirebaseTeamSeatRepository(
             if (hasExistingSlotInTeam) {
                 throw IllegalStateException("مش متاح ليك غير مكان واحد")
             }
->>>>>>> Stashed changes
             transaction.update(
                 seatRef,
                 mapOf(
@@ -1157,7 +1152,7 @@ class FirebaseTeamSeatRepository(
     }
 
     override suspend fun getAdminPasscodeHash(): String {
-        val defaultHash = "de22ca1b8761d7e31493b7795d0f2212ccc8e69321660824eef0fce4c4e9e458"
+        val defaultHash = "3c2774588f8cc75b8caa40de450487710538f2482df5d9c26e0e0f45337cf2f8"
         return runCatching {
             val doc = firestore.collection("app_config").document("admin_settings").get().await()
             doc.getString("passcodeHash")?.takeIf { it.isNotBlank() } ?: defaultHash

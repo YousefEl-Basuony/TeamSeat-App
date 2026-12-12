@@ -140,7 +140,7 @@ fun AppNavGraph(
 
     var selectedTeamId by remember { mutableStateOf("") }
     var adminPasscodeHash by remember {
-        mutableStateOf("de22ca1b8761d7e31493b7795d0f2212ccc8e69321660824eef0fce4c4e9e458")
+        mutableStateOf("3c2774588f8cc75b8caa40de450487710538f2482df5d9c26e0e0f45337cf2f8")
     }
     LaunchedEffect(Unit) {
         adminPasscodeHash = teamRepository.getAdminPasscodeHash()
@@ -528,6 +528,11 @@ fun AppNavGraph(
                     }
                 },
                 onNavigateToRegister = { navController.navigate(ScreenRoutes.REGISTER) },
+                onSendPasswordReset = { email, onFinished ->
+                    scope.launch {
+                        onFinished(authRepository.sendPasswordResetEmail(email))
+                    }
+                },
                 onGoogleSignInClick = {
                     authError = null
                     googleSignInClient.signOut().addOnCompleteListener {
@@ -574,11 +579,11 @@ fun AppNavGraph(
             var isLoading by remember { mutableStateOf(false) }
             CompleteProfileScreen(
                 initialName = currentUser?.name.orEmpty(),
-                onSaveProfileClick = { name, studentId, role ->
+                onSaveCompleteProfileClick = { name, studentId, role, major, isLeader ->
                     scope.launch {
                         isLoading = true
                         profileError = null
-                        val result = authRepository.completeProfile(name, studentId, role)
+                        val result = authRepository.completeProfile(name, studentId, role, major, isLeader)
                         isLoading = false
                         if (result.isSuccess) {
                             navController.navigate(ScreenRoutes.HOME) {
@@ -960,17 +965,18 @@ fun AppNavGraph(
                     myTeams.any { it.teamId == selectedTeam.teamId },
                 currentUserId = activeUid,
                 onSeatClick = { clickedSeatLabel ->
-<<<<<<< Updated upstream
                     if (selectedTeam.isLocked) {
                         Toast.makeText(
                             appContext,
                             "هذا الفريق مقفول حالياً من قِبل القائد ولا يستقبل طلبات جديدة",
-=======
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        return@InteractiveSeatMapScreen
+                    }
                     if (hasExistingSlotInTeam) {
                         Toast.makeText(
                             context,
                             "مش متاح ليك غير مكان واحد",
->>>>>>> Stashed changes
                             Toast.LENGTH_SHORT
                         ).show()
                         return@InteractiveSeatMapScreen

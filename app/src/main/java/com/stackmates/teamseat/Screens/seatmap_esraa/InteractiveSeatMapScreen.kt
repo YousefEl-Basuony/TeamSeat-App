@@ -5,6 +5,7 @@ import com.stackmates.teamseat.core.model.SeatStatus
 import com.stackmates.teamseat.core.model.Team
 import com.stackmates.teamseat.core.theme.TajawalFontFamily
 import com.stackmates.teamseat.core.theme.TeamSeatTheme
+import com.stackmates.teamseat.ui.components.*
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -118,24 +119,28 @@ private val DemoSeats = listOf(
     SeatMapSeat("C2", "QA Engineer", SeatMapStatus.LOCKED)
 )
 
+@Composable
 private fun SeatMapStatus.base(): Color = when (this) {
-    SeatMapStatus.AVAILABLE -> Aqua
-    SeatMapStatus.PENDING -> Gold
-    SeatMapStatus.BOOKED -> Navy
-    SeatMapStatus.LOCKED -> Color(0xFFE3ECEC)
+    SeatMapStatus.AVAILABLE -> if (appDarkModeEnabled) Color(0xFF1A3A3E) else Aqua
+    SeatMapStatus.PENDING -> if (appDarkModeEnabled) Color(0xFF3E3014) else Gold
+    SeatMapStatus.BOOKED -> if (appDarkModeEnabled) Color(0xFF0D4456) else Navy
+    SeatMapStatus.LOCKED -> if (appDarkModeEnabled) Color(0xFF1D2C32) else Color(0xFFE3ECEC)
 }
 
+@Composable
 private fun SeatMapStatus.text(): Color = when (this) {
     SeatMapStatus.BOOKED -> Color.White
-    SeatMapStatus.LOCKED -> Color(0xFF3E5963)
-    else -> Navy
+    SeatMapStatus.LOCKED -> if (appDarkModeEnabled) Color(0xFF93AAB2) else Color(0xFF3E5963)
+    SeatMapStatus.PENDING -> if (appDarkModeEnabled) Color(0xFFF6D179) else Navy
+    SeatMapStatus.AVAILABLE -> if (appDarkModeEnabled) Color(0xFFEAF6F6) else Navy
 }
 
+@Composable
 private fun SeatMapStatus.chair(): Color = when (this) {
-    SeatMapStatus.AVAILABLE -> Teal
+    SeatMapStatus.AVAILABLE -> if (appDarkModeEnabled) Color(0xFF5DC7C2) else Teal
     SeatMapStatus.BOOKED -> Color.White
-    SeatMapStatus.PENDING -> Navy
-    SeatMapStatus.LOCKED -> Color(0xFF6F8A92)
+    SeatMapStatus.PENDING -> if (appDarkModeEnabled) Color(0xFFF2B84B) else Navy
+    SeatMapStatus.LOCKED -> if (appDarkModeEnabled) Color(0xFF6B848D) else Color(0xFF6F8A92)
 }
 
 @Composable
@@ -279,8 +284,9 @@ private fun Modifier.bounceClick(onClick: () -> Unit): Modifier {
         )
 }
 
+@Composable
 private fun Modifier.screenBackground(): Modifier =
-    background(Brush.verticalGradient(listOf(Cream, Mist)))
+    background(Brush.verticalGradient(listOf(TeamSeatBgOffWhite, TeamSeatWaveMint)))
 
 @Composable
 fun InteractiveSeatMapScreen(
@@ -347,8 +353,8 @@ fun InteractiveSeatMapScreen(
                 Snackbar(
                     snackbarData = data,
                     shape = RoundedCornerShape(14.dp),
-                    containerColor = Navy,
-                    contentColor = Cream
+                    containerColor = if (appDarkModeEnabled) TeamSeatSurfaceColor else Navy,
+                    contentColor = if (appDarkModeEnabled) TeamSeatTitleDark else Cream
                 )
             }
         }
@@ -455,7 +461,7 @@ private fun LeaderCard(
                 modifier = Modifier
                     .size(54.dp)
                     .clip(CircleShape)
-                    .background(Cream),
+                    .background(TeamSeatSurfaceColor),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -527,7 +533,8 @@ private fun Legend(
                     .weight(1f)
                     .shadow(3.dp, shape = RoundedCornerShape(14.dp))
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Color.White)
+                    .background(TeamSeatSurfaceColor)
+                    .border(1.dp, TeamSeatCardBorderTeal, RoundedCornerShape(14.dp))
                     .padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -537,17 +544,17 @@ private fun Legend(
                             .size(10.dp)
                             .clip(CircleShape)
                             .background(status.base())
-                            .border(1.dp, Teal.copy(alpha = 0.4f), CircleShape)
+                            .border(1.dp, TeamSeatPrimaryTeal.copy(alpha = 0.4f), CircleShape)
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
                         text = "${seats.count { it.status == status }}",
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
-                        color = Navy
+                        color = TeamSeatTitleDark
                     )
                 }
-                Text(text = status.label, fontSize = 10.5.sp, color = Teal)
+                Text(text = status.label, fontSize = 10.5.sp, color = TeamSeatBodyMuted)
             }
         }
     }
@@ -561,7 +568,11 @@ private fun FrontBar(modifier: Modifier = Modifier) {
             .clip(RoundedCornerShape(14.dp))
             .background(
                 Brush.horizontalGradient(
-                    listOf(Aqua.copy(alpha = 0.4f), Aqua, Aqua.copy(alpha = 0.4f))
+                    listOf(
+                        TeamSeatSoftTealPill.copy(alpha = 0.4f),
+                        TeamSeatSoftTealPill,
+                        TeamSeatSoftTealPill.copy(alpha = 0.4f)
+                    )
                 )
             )
             .padding(vertical = 9.dp),
@@ -569,7 +580,7 @@ private fun FrontBar(modifier: Modifier = Modifier) {
     ) {
         Text(
             text = "FRONT",
-            color = Navy,
+            color = TeamSeatTitleDark,
             fontWeight = FontWeight.Bold,
             fontSize = 13.sp,
             letterSpacing = 4.sp

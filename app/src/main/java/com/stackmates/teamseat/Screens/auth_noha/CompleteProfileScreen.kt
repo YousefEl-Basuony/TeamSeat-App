@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,10 +25,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.Psychology
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -59,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stackmates.teamseat.core.theme.TajawalFontFamily
 import com.stackmates.teamseat.core.theme.TeamSeatTheme
+import com.stackmates.teamseat.ui.components.*
 
 private val CpDeepNavy = Color(0xFF0A344A)
 private val CpDeepTeal = Color(0xFF136F78)
@@ -67,24 +76,39 @@ private val CpWarmCream = Color(0xFFFAF5EE)
 private val CpSoftBeige = Color(0xFFF4E2DD)
 private val CpSoftGray = Color(0xFFD8D3D3)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CompleteProfileScreen(
     initialName: String = "",
     onSaveProfileClick: (name: String, studentId: String, role: String) -> Unit = { _, _, _ -> },
+    onSaveCompleteProfileClick: (name: String, studentId: String, role: String, major: String, isLeader: Boolean) -> Unit = { _, _, _, _, _ -> },
     errorMessage: String? = null,
     isLoading: Boolean = false
 ) {
     var fullName by remember(initialName) { mutableStateOf(initialName) }
     var studentId by remember { mutableStateOf("") }
-    var selectedRole by remember { mutableStateOf("Developer") }
+    var selectedRole by remember { mutableStateOf("Android Developer") }
+    var selectedMajor by remember { mutableStateOf("CS") }
+    var isTeamLeader by remember { mutableStateOf(false) }
 
-
+    val majors = listOf("CS", "IS", "IT", "AI", "SE", "DS")
+    val roles: List<Pair<String, ImageVector>> = listOf(
+        "Android Developer" to Icons.Outlined.PhoneAndroid,
+        "Flutter Developer" to Icons.Outlined.Devices,
+        "Backend Developer" to Icons.Outlined.Code,
+        "Frontend Developer" to Icons.Outlined.Devices,
+        "UI/UX Designer" to Icons.Outlined.Palette,
+        "AI / ML Engineer" to Icons.Outlined.Psychology,
+        "Cyber Security" to Icons.Outlined.Security,
+        "QA & Tester" to Icons.Outlined.BugReport,
+        "DevOps / Cloud" to Icons.Outlined.Cloud
+    )
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(CpWarmCream)
+                .background(if (appDarkModeEnabled) TeamSeatBgOffWhite else CpWarmCream)
         ) {
             Column(
                 modifier = Modifier
@@ -100,14 +124,14 @@ fun CompleteProfileScreen(
                     Text(
                         text = "Team",
                         fontFamily = TajawalFontFamily,
-                        color = CpDeepNavy,
+                        color = TeamSeatTitleDark,
                         fontSize = 26.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
                     Text(
                         text = "Seat",
                         fontFamily = TajawalFontFamily,
-                        color = CpDeepTeal,
+                        color = TeamSeatPrimaryTeal,
                         fontSize = 26.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -118,14 +142,14 @@ fun CompleteProfileScreen(
                 Text(
                     text = "Complete Your Profile",
                     fontFamily = TajawalFontFamily,
-                    color = CpDeepNavy,
+                    color = TeamSeatTitleDark,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
                 Text(
-                    text = "Add your Student ID & Role to join teams",
+                    text = "Add your Student ID, Department & Specialization",
                     fontFamily = TajawalFontFamily,
-                    color = CpDeepNavy.copy(alpha = 0.65f),
+                    color = TeamSeatBodyMuted,
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Medium
                 )
@@ -135,8 +159,8 @@ fun CompleteProfileScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.96f)),
-                    border = BorderStroke(1.dp, CpSoftGray.copy(alpha = 0.45f)),
+                    colors = CardDefaults.cardColors(containerColor = TeamSeatSurfaceColor),
+                    border = BorderStroke(1.dp, TeamSeatCardBorderTeal),
                     elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
                 ) {
                     Column(
@@ -228,16 +252,16 @@ fun CompleteProfileScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Select Your Role",
+                                text = "Role Type",
                                 fontFamily = TajawalFontFamily,
-                                color = CpDeepNavy,
+                                color = TeamSeatTitleDark,
                                 fontSize = 14.5.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "تخصصك في الفريق",
+                                text = "دورك في الفريق",
                                 fontFamily = TajawalFontFamily,
-                                color = CpDeepTeal,
+                                color = TeamSeatPrimaryTeal,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium
                             )
@@ -248,39 +272,101 @@ fun CompleteProfileScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             CompleteRoleChip(
-                                title = "Designer",
-                                icon = Icons.Outlined.Palette,
-                                selected = selectedRole == "Designer",
-                                onClick = { selectedRole = "Designer" },
+                                title = "Member (عضو)",
+                                icon = Icons.Outlined.Groups,
+                                selected = !isTeamLeader,
+                                onClick = { isTeamLeader = false },
                                 modifier = Modifier.weight(1f)
                             )
                             CompleteRoleChip(
-                                title = "Developer",
-                                icon = Icons.Outlined.Code,
-                                selected = selectedRole == "Developer",
-                                onClick = { selectedRole = "Developer" },
+                                title = "Team Leader (قائد)",
+                                icon = Icons.Outlined.Star,
+                                selected = isTeamLeader,
+                                onClick = { isTeamLeader = true },
                                 modifier = Modifier.weight(1f)
                             )
                         }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            CompleteRoleChip(
-                                title = "Frontend",
-                                icon = Icons.Outlined.Devices,
-                                selected = selectedRole == "Frontend",
-                                onClick = { selectedRole = "Frontend" },
-                                modifier = Modifier.weight(1f)
+                            Text(
+                                text = "Department",
+                                fontFamily = TajawalFontFamily,
+                                color = TeamSeatTitleDark,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold
                             )
-                            CompleteRoleChip(
-                                title = "QA",
-                                icon = Icons.Outlined.BugReport,
-                                selected = selectedRole == "QA",
-                                onClick = { selectedRole = "QA" },
-                                modifier = Modifier.weight(1f)
+                            Text(
+                                text = "الشعبة / القسم",
+                                fontFamily = TajawalFontFamily,
+                                color = TeamSeatPrimaryTeal,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
                             )
+                        }
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            majors.forEach { major ->
+                                val isSelected = selectedMajor == major
+                                Surface(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable { selectedMajor = major },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isSelected) TeamSeatPrimaryTeal else TeamSeatSoftTealPill,
+                                    border = BorderStroke(1.dp, if (isSelected) TeamSeatPrimaryTeal else TeamSeatCardBorderTeal)
+                                ) {
+                                    Text(
+                                        text = major,
+                                        fontFamily = TajawalFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = if (isSelected) Color.White else TeamSeatTitleDark,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Specialization / Track",
+                                fontFamily = TajawalFontFamily,
+                                color = TeamSeatTitleDark,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "تخصصك التقني",
+                                fontFamily = TajawalFontFamily,
+                                color = TeamSeatPrimaryTeal,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            roles.forEach { (roleName, roleIcon) ->
+                                CompleteRoleChip(
+                                    title = roleName,
+                                    icon = roleIcon,
+                                    selected = selectedRole == roleName,
+                                    onClick = { selectedRole = roleName }
+                                )
+                            }
                         }
 
                         if (!errorMessage.isNullOrBlank()) {
@@ -303,6 +389,7 @@ fun CompleteProfileScreen(
                             onClick = {
                                 if (!isLoading) {
                                     onSaveProfileClick(fullName, studentId, selectedRole)
+                                    onSaveCompleteProfileClick(fullName, studentId, selectedRole, selectedMajor, isTeamLeader)
                                 }
                             },
                             enabled = !isLoading,
@@ -353,40 +440,35 @@ private fun CompleteRoleChip(
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(14.dp),
-        color = if (selected) CpDeepTeal.copy(alpha = 0.12f) else Color.White,
+        color = if (selected) TeamSeatSoftTealPill else TeamSeatSurfaceColor,
         border = BorderStroke(
             width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) CpDeepTeal else CpSoftGray.copy(alpha = 0.6f)
+            color = if (selected) TeamSeatPrimaryTeal else TeamSeatCardBorderTeal
         )
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (selected) CpDeepTeal else CpDeepNavy.copy(alpha = 0.65f),
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = title,
-                    fontFamily = TajawalFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.5.sp,
-                    color = if (selected) CpDeepTeal else CpDeepNavy
-                )
-            }
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) TeamSeatPrimaryTeal else TeamSeatBodyMuted,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = title,
+                fontFamily = TajawalFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                color = if (selected) TeamSeatPrimaryTeal else TeamSeatTitleDark
+            )
             if (selected) {
                 Icon(
                     imageVector = Icons.Outlined.CheckCircle,
                     contentDescription = null,
-                    tint = CpDeepTeal,
+                    tint = TeamSeatPrimaryTeal,
                     modifier = Modifier.size(16.dp)
                 )
             }

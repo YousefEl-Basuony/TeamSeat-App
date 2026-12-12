@@ -29,9 +29,11 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
@@ -123,6 +125,8 @@ fun HomeScreen(
     onReviewLeaderRequestsClick: (teamId: String) -> Unit = {},
     hasUnreadChat: Boolean = false,
     unreadNotificationsCount: Int? = null,
+    isDarkMode: Boolean = com.stackmates.teamseat.ui.components.appDarkModeEnabled,
+    onToggleDarkMode: () -> Unit = { com.stackmates.teamseat.ui.components.appDarkModeEnabled = !com.stackmates.teamseat.ui.components.appDarkModeEnabled },
     showBottomBar: Boolean = true
 ) {
     var selectedFilter by remember { mutableStateOf("الكل") }
@@ -152,6 +156,8 @@ fun HomeScreen(
                 currentTeamName = currentTeamName,
                 unreadCount = unreadNotifCount,
                 hasUnreadChat = hasUnreadChat,
+                isDarkMode = isDarkMode,
+                onToggleDarkMode = onToggleDarkMode,
                 onChatClick = onChatClick,
                 onNotificationsClick = onNotificationsClick,
                 onMyApplicationsClick = onMyApplicationsClick,
@@ -494,6 +500,8 @@ private fun HomeTopHeaderRow(
     currentTeamName: String? = null,
     unreadCount: Int,
     hasUnreadChat: Boolean = false,
+    isDarkMode: Boolean = false,
+    onToggleDarkMode: () -> Unit = {},
     onChatClick: () -> Unit = {},
     onNotificationsClick: () -> Unit,
     onMyApplicationsClick: () -> Unit,
@@ -599,8 +607,25 @@ private fun HomeTopHeaderRow(
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(TeamSeatSurfaceColor)
+                    .border(1.dp, SearchBorderColor, CircleShape)
+                    .bounceClick(onClick = onToggleDarkMode),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (isDarkMode) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                    contentDescription = if (isDarkMode) "الوضع الفاتح" else "الوضع الداكن",
+                    tint = if (isDarkMode) TeamSeatWarmOrange else TealPrimary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+
             Box(
                 modifier = Modifier
                     .height(36.dp)
@@ -608,7 +633,7 @@ private fun HomeTopHeaderRow(
                     .background(TeamSeatSurfaceColor)
                     .border(1.dp, SearchBorderColor, RoundedCornerShape(18.dp))
                     .bounceClick(onClick = onMyApplicationsClick)
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(
@@ -635,7 +660,7 @@ private fun HomeTopHeaderRow(
 
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
                     .background(TeamSeatSurfaceColor)
                     .border(1.dp, SearchBorderColor, CircleShape)

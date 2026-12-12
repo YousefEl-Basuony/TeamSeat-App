@@ -80,9 +80,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.stackmates.teamseat.core.utils.AvatarHelper
 import com.stackmates.teamseat.ui.components.UserAvatarContent
+import com.stackmates.teamseat.ui.components.appDarkModeEnabled
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -122,6 +126,47 @@ fun SuperAdminScreen(
     var showTargetUserPicker by remember { mutableStateOf(false) }
     var isSendingBroadcast by remember { mutableStateOf(false) }
     var broadcastFeedback by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var userFilter by remember { mutableStateOf("الكل") }
+    var teamFilter by remember { mutableStateOf("الكل") }
+
+    val activeUsersCount = users.count { !it.isBanned }
+    val bannedUsersCount = users.count { it.isBanned }
+    val activeUserRatio = if (users.isEmpty()) 0f else activeUsersCount.toFloat() / users.size
+    val lockedTeamsCount = teams.count { it.isLocked }
+    val openTeamsCount = teams.size - lockedTeamsCount
+    val lockedTeamRatio = if (teams.isEmpty()) 0f else lockedTeamsCount.toFloat() / teams.size
+    val totalPlatformSeats = teams.sumOf { it.totalSeats }
+
+    val filteredUsers = remember(users, searchQuery, userFilter) {
+        users.filter { u ->
+            val matchesQuery = searchQuery.isBlank() ||
+                u.name.contains(searchQuery, ignoreCase = true) ||
+                u.email.contains(searchQuery, ignoreCase = true) ||
+                u.studentId.contains(searchQuery, ignoreCase = true) ||
+                u.roleTag.contains(searchQuery, ignoreCase = true)
+            val matchesFilter = when (userFilter) {
+                "نشط" -> !u.isBanned
+                "محظور" -> u.isBanned
+                else -> true
+            }
+            matchesQuery && matchesFilter
+        }
+    }
+
+    val filteredTeams = remember(teams, searchQuery, teamFilter) {
+        teams.filter { t ->
+            val matchesQuery = searchQuery.isBlank() ||
+                t.projectName.contains(searchQuery, ignoreCase = true) ||
+                t.leaderName.contains(searchQuery, ignoreCase = true)
+            val matchesFilter = when (teamFilter) {
+                "مفتوح" -> !t.isLocked
+                "مقفل" -> t.isLocked
+                else -> true
+            }
+            matchesQuery && matchesFilter
+        }
+    }
 
     TeamSeatScreenContainer(
         topBar = {
@@ -193,38 +238,67 @@ fun SuperAdminScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                TeamSeatCard(isWarmHighlight = true, contentPadding = 14.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFFFFF0E0)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AdminPanelSettings,
-                                contentDescription = null,
-                                tint = TeamSeatWarmOrange
+                        AdminKpiCard(
+                            title = "إجمالي المستخدمين",
+                            value = "${users.size}",
+                            badgeText = "${(activeUserRatio * 100).toInt()}% نشط",
+                            icon = Icons.Rounded.Person,
+                            accentColor = TeamSeatPrimaryTeal,
+                            modifier = Modifier.weight(1f)
+                        )
+                        AdminKpiCard(
+                            title = "المشاريع والتيمات",
+                            value = "${teams.size}",
+                            badgeText = "$openTeamsCount مفتوح",
+                            icon = Icons.Rounded.Groups,
+                            accentColor = TeamSeatWarmOrange,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    TeamSeatCard(contentPadding = 14.dp) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "مؤشرات الأداء والمقاعد ($totalPlatformSeats مقعد)",
+                                    fontFamily = TajawalFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TeamSeatTitleDark,
+                                    fontSize = 13.5.sp
+                                )
+                                Surface(
+                                    color = TeamSeatSoftTealPill,
+                                    shape = RoundedCornerShape(50)
+                                ) {
+                                    Text(
+                                        text = "Live",
+                                        fontFamily = TajawalFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TeamSeatPrimaryTeal,
+                                        fontSize = 10.5.sp,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+
+                            AdminProgressRow(
+                                label = "نسبة الحسابات النشطة ($activeUsersCount / ${users.size})",
+                                progress = activeUserRatio,
+                                barColor = TeamSeatPrimaryTeal
                             )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "إحصائيات المنصة الحية",
-                                fontFamily = TajawalFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                color = TeamSeatTitleDark,
-                                fontSize = 14.5.sp
-                            )
-                            Text(
-                                text = "${users.size} مستخدم (${users.count { it.isBanned }} محظور) • ${teams.size} تيم (${teams.count { it.isLocked }} مقفول)",
-                                fontFamily = TajawalFontFamily,
-                                color = TeamSeatBodyMuted,
-                                fontSize = 12.sp
+                            AdminProgressRow(
+                                label = "نسبة التيمات المكتملة / المقفولة ($lockedTeamsCount / ${teams.size})",
+                                progress = lockedTeamRatio,
+                                barColor = TeamSeatWarmOrange
                             )
                         }
                     }
@@ -304,8 +378,73 @@ fun SuperAdminScreen(
                 }
             }
 
+            if (selectedTab == 0 || selectedTab == 1) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            placeholder = {
+                                Text(
+                                    text = if (selectedTab == 0) "ابحث بالاسم، الإيميل، الرقم الجامعي أو التخصص..." else "ابحث باسم المشروع أو القائد...",
+                                    fontFamily = TajawalFontFamily,
+                                    fontSize = 12.5.sp,
+                                    color = TeamSeatBodyMuted
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.Search, contentDescription = null, tint = TeamSeatPrimaryTeal)
+                            },
+                            trailingIcon = {
+                                if (searchQuery.isNotEmpty()) {
+                                    IconButton(onClick = { searchQuery = "" }) {
+                                        Icon(Icons.Rounded.Close, contentDescription = "مسح", tint = TeamSeatBodyMuted)
+                                    }
+                                }
+                            },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = TeamSeatPrimaryTeal,
+                                unfocusedBorderColor = TeamSeatCardBorderTeal,
+                                focusedContainerColor = TeamSeatSurfaceColor,
+                                unfocusedContainerColor = TeamSeatSurfaceColor,
+                                focusedTextColor = TeamSeatTitleDark,
+                                unfocusedTextColor = TeamSeatTitleDark
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        val filterOptions = if (selectedTab == 0) listOf("الكل", "نشط", "محظور") else listOf("الكل", "مفتوح", "مقفل")
+                        val activeFilter = if (selectedTab == 0) userFilter else teamFilter
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            filterOptions.forEach { option ->
+                                val isSel = activeFilter == option
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = if (isSel) TeamSeatPrimaryTeal else TeamSeatSurfaceColor,
+                                    border = BorderStroke(1.dp, if (isSel) TeamSeatPrimaryTeal else TeamSeatCardBorderTeal),
+                                    modifier = Modifier.bounceClick {
+                                        if (selectedTab == 0) userFilter = option else teamFilter = option
+                                    }
+                                ) {
+                                    Text(
+                                        text = option,
+                                        fontFamily = TajawalFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.5.sp,
+                                        color = if (isSel) Color.White else TeamSeatTitleDark,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             if (selectedTab == 0) {
-                items(users, key = { it.uid }) { u ->
+                items(filteredUsers, key = { it.uid }) { u ->
                     val isSelfAdmin = u.email.equals(adminEmail, ignoreCase = true)
                     TeamSeatCard(isWarmHighlight = u.isBanned, contentPadding = 14.dp) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -353,7 +492,7 @@ fun SuperAdminScreen(
                                 Surface(
                                     color = when {
                                         isSelfAdmin -> TeamSeatSoftTealPill
-                                        u.isBanned -> Color(0xFFFFEBEE)
+                                        u.isBanned -> if (appDarkModeEnabled) Color(0xFF3D1C22) else Color(0xFFFFEBEE)
                                         else -> TeamSeatSoftTealPill
                                     },
                                     shape = RoundedCornerShape(50)
@@ -514,7 +653,7 @@ fun SuperAdminScreen(
                     }
                 }
             } else if (selectedTab == 1) {
-                items(teams, key = { it.teamId }) { t ->
+                items(filteredTeams, key = { it.teamId }) { t ->
                     TeamSeatCard(isWarmHighlight = t.isLocked, contentPadding = 14.dp) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
@@ -551,7 +690,11 @@ fun SuperAdminScreen(
                                     )
                                 }
                                 Surface(
-                                    color = if (t.isLocked) Color(0xFFFFF0E0) else TeamSeatSoftTealPill,
+                                    color = if (t.isLocked) {
+                                        if (appDarkModeEnabled) Color(0xFF3E2E14) else Color(0xFFFFF0E0)
+                                    } else {
+                                        TeamSeatSoftTealPill
+                                    },
                                     shape = RoundedCornerShape(50)
                                 ) {
                                     Text(
@@ -1226,6 +1369,107 @@ private fun AdminTabButton(
             maxLines = 1,
             softWrap = false,
             color = if (selected) Color.White else TeamSeatTitleDark
+        )
+    }
+}
+
+@Composable
+private fun AdminKpiCard(
+    title: String,
+    value: String,
+    badgeText: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    TeamSeatCard(modifier = modifier, contentPadding = 12.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(accentColor.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Surface(
+                    color = accentColor.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text(
+                        text = badgeText,
+                        fontFamily = TajawalFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor,
+                        fontSize = 10.5.sp,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+            Text(
+                text = value,
+                fontFamily = TajawalFontFamily,
+                fontWeight = FontWeight.ExtraBold,
+                color = TeamSeatTitleDark,
+                fontSize = 22.sp
+            )
+            Text(
+                text = title,
+                fontFamily = TajawalFontFamily,
+                fontWeight = FontWeight.Medium,
+                color = TeamSeatBodyMuted,
+                fontSize = 11.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun AdminProgressRow(
+    label: String,
+    progress: Float,
+    barColor: Color
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = label,
+                fontFamily = TajawalFontFamily,
+                color = TeamSeatBodyMuted,
+                fontSize = 11.5.sp
+            )
+            Text(
+                text = "${(progress * 100).toInt()}%",
+                fontFamily = TajawalFontFamily,
+                fontWeight = FontWeight.Bold,
+                color = barColor,
+                fontSize = 11.5.sp
+            )
+        }
+        LinearProgressIndicator(
+            progress = { progress.coerceIn(0f, 1f) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(7.dp)
+                .clip(RoundedCornerShape(4.dp)),
+            color = barColor,
+            trackColor = TeamSeatSoftTealPill
         )
     }
 }

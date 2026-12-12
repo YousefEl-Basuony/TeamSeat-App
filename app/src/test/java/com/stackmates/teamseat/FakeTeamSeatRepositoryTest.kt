@@ -15,25 +15,32 @@ class FakeTeamSeatRepositoryTest {
     @Test
     fun requestSeatBooking_enforcesMaxThreeConcurrentPendingRequests() = runTest {
         val repo = FakeTeamSeatRepository()
-        val team = repo.createTeam(
-            projectName = "AI Grader",
-            category = "ذكاء اصطناعي",
-            description = "Test team",
-            leaderId = "leader_1",
-            leaderName = "Ahmed",
-            seatRoles = listOf("Leader", "Backend", "Frontend", "UI/UX", "QA")
-        ).getOrThrow()
-
-        val available = repo.observeAllSeats().first()
-            .filter { it.teamId == team.teamId && it.status == SeatStatus.AVAILABLE }
-        assertEquals(4, available.size)
+        val teams = (1..4).map { idx ->
+            repo.createTeam(
+                projectName = "AI Grader $idx",
+                category = "ذكاء اصطناعي",
+                description = "Test team $idx",
+                leaderId = "leader_$idx",
+                leaderName = "Ahmed $idx",
+                seatRoles = listOf("Leader", "Backend", "Frontend")
+            ).getOrThrow()
+        }
+        val allSeats = repo.observeAllSeats().first()
+        val seatsPerTeam = teams.map { t ->
+            allSeats.first { it.teamId == t.teamId && it.status == SeatStatus.AVAILABLE }
+        }
 
         val studentId = "student_test_limit"
-        assertTrue(repo.requestSeatBooking(available[0].id, studentId, "Omar", "req 1").isSuccess)
-        assertTrue(repo.requestSeatBooking(available[1].id, studentId, "Omar", "req 2").isSuccess)
-        assertTrue(repo.requestSeatBooking(available[2].id, studentId, "Omar", "req 3").isSuccess)
+        assertTrue(repo.requestSeatBooking(seatsPerTeam[0].id, studentId, "Omar", "req 1").isSuccess)
+        assertTrue(repo.requestSeatBooking(seatsPerTeam[1].id, studentId, "Omar", "req 2").isSuccess)
+        assertTrue(repo.requestSeatBooking(seatsPerTeam[2].id, studentId, "Omar", "req 3").isSuccess)
 
-        val fourthResult = repo.requestSeatBooking(available[3].id, studentId, "Omar", "req 4")
+        val sameTeamSecond = allSeats.first {
+            it.teamId == teams[0].teamId && it.status == SeatStatus.AVAILABLE && it.id != seatsPerTeam[0].id
+        }
+        assertTrue(repo.requestSeatBooking(sameTeamSecond.id, studentId, "Omar", "dup").isFailure)
+
+        val fourthResult = repo.requestSeatBooking(seatsPerTeam[3].id, studentId, "Omar", "req 4")
         assertTrue(fourthResult.isFailure)
         assertEquals(3, repo.observeApplicantSeats(studentId).first().size)
     }
@@ -41,19 +48,26 @@ class FakeTeamSeatRepositoryTest {
     @Test
     fun acceptApplicantBatch_confirmsSelectedSeatAndFreesOtherPendingSeats() = runTest {
         val repo = FakeTeamSeatRepository()
-        val team = repo.createTeam(
-            projectName = "Smart Campus",
+        val team1 = repo.createTeam(
+            projectName = "Smart Campus 1",
             category = "تطبيقات موبايل",
-            description = "Test team",
+            description = "Test team 1",
             leaderId = "leader_2",
             leaderName = "Youssef",
-            seatRoles = listOf("Leader", "Android", "Backend", "Designer")
+            seatRoles = listOf("Leader", "Android", "Backend")
+        ).getOrThrow()
+        val team2 = repo.createTeam(
+            projectName = "Smart Campus 2",
+            category = "تطبيقات موبايل",
+            description = "Test team 2",
+            leaderId = "leader_3",
+            leaderName = "Khaled",
+            seatRoles = listOf("Leader", "Backend", "Designer")
         ).getOrThrow()
 
-        val available = repo.observeAllSeats().first()
-            .filter { it.teamId == team.teamId && it.status == SeatStatus.AVAILABLE }
-        val targetSeat = available[0]
-        val secondSeat = available[1]
+        val allSeats = repo.observeAllSeats().first()
+        val targetSeat = allSeats.first { it.teamId == team1.teamId && it.status == SeatStatus.AVAILABLE }
+        val secondSeat = allSeats.first { it.teamId == team2.teamId && it.status == SeatStatus.AVAILABLE }
         val applicantId = "applicant_test_42"
 
         assertTrue(repo.requestSeatBooking(targetSeat.id, applicantId, "Sara", "Android dev").isSuccess)
@@ -62,7 +76,7 @@ class FakeTeamSeatRepositoryTest {
         val acceptResult = repo.acceptApplicantBatch(targetSeat.id, applicantId)
         assertTrue(acceptResult.isSuccess)
 
-        val updatedSeats = repo.observeAllSeats().first().filter { it.teamId == team.teamId }
+        val updatedSeats = repo.observeAllSeats().first()
         val accepted = updatedSeats.first { it.id == targetSeat.id }
         val cleared = updatedSeats.first { it.id == secondSeat.id }
 

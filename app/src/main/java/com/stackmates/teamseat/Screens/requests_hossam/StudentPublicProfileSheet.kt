@@ -77,7 +77,7 @@ fun StudentPublicProfileSheet(
                             .size(34.dp)
                             .align(Alignment.CenterStart)
                             .clip(CircleShape)
-                            .background(Color.White)
+                            .background(TeamSeatSurfaceColor)
                             .border(1.dp, TeamSeatCardBorderTeal, CircleShape)
                             .bounceClick(onClick = onDismiss),
                         contentAlignment = Alignment.Center
@@ -95,7 +95,7 @@ fun StudentPublicProfileSheet(
                             modifier = Modifier
                                 .align(Alignment.CenterEnd)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(Color.White)
+                                .background(TeamSeatSurfaceColor)
                                 .border(1.dp, TeamSeatCardBorderWarm, RoundedCornerShape(10.dp))
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
@@ -133,7 +133,7 @@ fun StudentPublicProfileSheet(
                         modifier = Modifier
                             .size(80.dp)
                             .clip(CircleShape)
-                            .background(Color.White)
+                            .background(TeamSeatSurfaceColor)
                             .border(2.dp, TeamSeatPrimaryTeal, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {

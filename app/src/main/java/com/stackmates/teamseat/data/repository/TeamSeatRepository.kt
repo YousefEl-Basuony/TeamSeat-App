@@ -168,7 +168,7 @@ class FakeTeamSeatRepository : TeamSeatRepository {
         githubRepo: String,
         driveFolder: String
     ): Result<Team> {
-        val teamId = "team_${System.currentTimeMillis()}"
+        val teamId = "team_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(6)}"
         val newTeam = Team(
             teamId = teamId,
             projectName = projectName,
@@ -204,20 +204,16 @@ class FakeTeamSeatRepository : TeamSeatRepository {
         studentName: String,
         note: String
     ): Result<Unit> {
-<<<<<<< Updated upstream
-        val targetSeat = _seats.value.firstOrNull { it.id == seatId }
-        val targetTeam = targetSeat?.let { s -> _teams.value.firstOrNull { it.teamId == s.teamId } }
-        if (targetTeam?.isLocked == true) {
-            return Result.failure(IllegalStateException("هذا الفريق مقفول حالياً من قِبل القائد ولا يستقبل طلبات انضمام"))
-=======
-        // TODO (Backend): استبدل بـ Firestore Transaction / Write
         cleanupExpiredPendingSeats()
         val targetSeat = _seats.value.firstOrNull { it.id == seatId }
             ?: return Result.failure(IllegalStateException("المقعد غير موجود"))
+        val targetTeam = _teams.value.firstOrNull { it.teamId == targetSeat.teamId }
+        if (targetTeam?.isLocked == true) {
+            return Result.failure(IllegalStateException("هذا الفريق مقفول حالياً من قِبل القائد ولا يستقبل طلبات انضمام"))
+        }
         if (targetSeat.status != SeatStatus.AVAILABLE) {
             return Result.failure(IllegalStateException("المقعد لم يعد متاحاً للحجز"))
         }
-
         val hasExistingSlotInTeam = _seats.value.any { seat ->
             seat.teamId == targetSeat.teamId &&
                 seat.applicantId == studentId &&
@@ -225,7 +221,6 @@ class FakeTeamSeatRepository : TeamSeatRepository {
         }
         if (hasExistingSlotInTeam) {
             return Result.failure(IllegalStateException("مش متاح ليك غير مكان واحد"))
->>>>>>> Stashed changes
         }
 
         val activePendingCount = _seats.value.count {
@@ -482,7 +477,7 @@ class FakeTeamSeatRepository : TeamSeatRepository {
     override suspend fun refreshAllUserAvatarsByName(): Result<Int> = Result.success(0)
 
     override suspend fun getAdminPasscodeHash(): String =
-        "de22ca1b8761d7e31493b7795d0f2212ccc8e69321660824eef0fce4c4e9e458"
+        "3c2774588f8cc75b8caa40de450487710538f2482df5d9c26e0e0f45337cf2f8"
 
     override suspend fun updateAdminPasscode(newPassword: String): Result<Unit> = Result.success(Unit)
 

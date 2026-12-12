@@ -2,6 +2,7 @@ package com.stackmates.teamseat.Screens.seatmap_esraa
 
 import com.stackmates.teamseat.core.theme.TajawalFontFamily
 import com.stackmates.teamseat.core.theme.TeamSeatTheme
+import com.stackmates.teamseat.ui.components.*
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -206,14 +207,18 @@ private fun GradientButton(
 
 @Composable
 private fun fieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = Teal,
-    unfocusedBorderColor = Turquoise,
-    focusedLabelColor = Teal,
-    unfocusedLabelColor = Teal.copy(alpha = 0.8f),
-    cursorColor = Teal,
-    focusedContainerColor = Color.White,
-    unfocusedContainerColor = Color.White,
-    disabledContainerColor = Color.White.copy(alpha = 0.6f)
+    focusedBorderColor = TeamSeatPrimaryTeal,
+    unfocusedBorderColor = TeamSeatCardBorderTeal,
+    focusedLabelColor = TeamSeatPrimaryTeal,
+    unfocusedLabelColor = TeamSeatBodyMuted,
+    focusedTextColor = TeamSeatTitleDark,
+    unfocusedTextColor = TeamSeatTitleDark,
+    focusedPlaceholderColor = TeamSeatBodyMuted,
+    unfocusedPlaceholderColor = TeamSeatBodyMuted,
+    cursorColor = TeamSeatPrimaryTeal,
+    focusedContainerColor = TeamSeatBgOffWhite,
+    unfocusedContainerColor = TeamSeatBgOffWhite,
+    disabledContainerColor = TeamSeatBgOffWhite.copy(alpha = 0.6f)
 )
 
 @Composable
@@ -249,7 +254,7 @@ fun SeatBookingBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Cream,
+        containerColor = TeamSeatSurfaceColor,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
         SeatBookingSheetContent(
@@ -316,12 +321,12 @@ fun SeatBookingSheetContent(
                                 text = "Book Seat $seatId",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 21.sp,
-                                color = Navy
+                                color = TeamSeatTitleDark
                             )
                             Text(
                                 text = teamName,
                                 fontSize = 13.sp,
-                                color = Teal
+                                color = TeamSeatPrimaryTeal
                             )
                         }
                     }
@@ -330,14 +335,14 @@ fun SeatBookingSheetContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(Aqua)
+                            .background(TeamSeatSoftTealPill)
                             .padding(14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(text = "Seat Role", color = Navy, fontSize = 13.sp)
+                        Text(text = "Seat Role", color = TeamSeatBodyMuted, fontSize = 13.sp)
                         Text(
                             text = role,
-                            color = Navy,
+                            color = TeamSeatTitleDark,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp
                         )
@@ -367,7 +372,7 @@ fun SeatBookingSheetContent(
                         enabled = phase == BookingPhase.Form,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(text = "Cancel", color = Navy)
+                        Text(text = "Cancel", color = TeamSeatTitleDark)
                     }
                 }
             }
@@ -421,13 +426,13 @@ private fun SuccessPanel(seatId: String, role: String) {
             text = "Request sent!",
             fontWeight = FontWeight.Bold,
             fontSize = 22.sp,
-            color = Navy
+            color = TeamSeatTitleDark
         )
 
         Text(
             text = "Seat $seatId · $role is now waiting for the leader's approval",
             fontSize = 14.sp,
-            color = Teal,
+            color = TeamSeatBodyMuted,
             textAlign = TextAlign.Center
         )
     }
@@ -444,7 +449,7 @@ fun SeatBookingSheetPreview() {
             contentAlignment = Alignment.BottomCenter
         ) {
             Surface(
-                color = Cream,
+                color = TeamSeatSurfaceColor,
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
             ) {
                 Box(modifier = Modifier.padding(top = 12.dp)) {

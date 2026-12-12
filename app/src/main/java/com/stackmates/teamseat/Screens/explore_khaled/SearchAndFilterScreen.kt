@@ -212,10 +212,10 @@ fun SearchAndFilterScreen(
                                 .height(36.dp)
                                 .wrapContentWidth()
                                 .clip(RoundedCornerShape(18.dp))
-                                .background(if (isSelected) TeamSeatPrimaryTeal else Color.White)
+                                .background(if (isSelected) TeamSeatPrimaryTeal else TeamSeatSurfaceColor)
                                 .border(
                                     width = 1.dp,
-                                    color = if (isSelected) TeamSeatPrimaryTeal else Color(0xFFD9E6E6),
+                                    color = if (isSelected) TeamSeatPrimaryTeal else TeamSeatCardBorderTeal,
                                     shape = RoundedCornerShape(18.dp)
                                 )
                                 .bounceClick { selectedRole = role }
@@ -484,7 +484,7 @@ private fun SearchTeamResultCard(
                             .height(5.dp)
                             .clip(RoundedCornerShape(3.dp)),
                         color = TeamSeatPrimaryTeal,
-                        trackColor = Color.White
+                        trackColor = TeamSeatSoftTealPill
                     )
 
                     Text(

@@ -2,6 +2,7 @@ package com.stackmates.teamseat.Screens.seatmap_esraa
 
 import com.stackmates.teamseat.core.theme.TajawalFontFamily
 import com.stackmates.teamseat.core.theme.TeamSeatTheme
+import com.stackmates.teamseat.ui.components.*
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -233,8 +234,9 @@ private fun Modifier.bounceClick(onClick: () -> Unit): Modifier {
         )
 }
 
+@Composable
 private fun Modifier.screenBackground(): Modifier =
-    background(Brush.verticalGradient(listOf(Cream, Mist)))
+    background(Brush.verticalGradient(listOf(TeamSeatBgOffWhite, TeamSeatWaveMint)))
 
 @Composable
 private fun GradientButton(
@@ -371,7 +373,7 @@ fun CreateTeamSeatsScreen(
         containerColor = Color.Transparent,
         topBar = { TopBar("Create Team", "Step 2 of 2 · Seats", onBack) },
         bottomBar = {
-            Surface(color = Cream, shadowElevation = 12.dp) {
+            Surface(color = TeamSeatSurfaceColor, shadowElevation = 12.dp) {
                 GradientButton(
                     text = "Publish Team",
                     loading = publishing,
@@ -395,12 +397,12 @@ fun CreateTeamSeatsScreen(
                     text = "Assign a role to each seat",
                     fontWeight = FontWeight.Bold,
                     fontSize = 19.sp,
-                    color = Navy
+                    color = TeamSeatTitleDark
                 )
                 Text(
                     text = "$seatCount seats",
                     fontSize = 13.sp,
-                    color = Teal
+                    color = TeamSeatPrimaryTeal
                 )
             }
             itemsIndexed(roles) { index, role ->
@@ -432,7 +434,7 @@ private fun SeatRoleRow(
             .fillMaxWidth()
             .shadow(4.dp, shape = shape, spotColor = Teal)
             .clip(shape)
-            .background(Color.White)
+            .background(TeamSeatSurfaceColor)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -450,7 +452,7 @@ private fun SeatRoleRow(
             Text(
                 text = "Seat $seatNumber",
                 fontSize = 12.sp,
-                color = Teal,
+                color = TeamSeatPrimaryTeal,
                 fontWeight = FontWeight.SemiBold
             )
             Box {
@@ -475,12 +477,12 @@ private fun SeatRoleRow(
                             text = r,
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp,
-                            color = Navy
+                            color = TeamSeatTitleDark
                         )
                     }
                     Text(
                         text = "⌄",
-                        color = Teal,
+                        color = TeamSeatPrimaryTeal,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -488,11 +490,11 @@ private fun SeatRoleRow(
                 DropdownMenu(
                     expanded = expanded,
                     onDismissRequest = { expanded = false },
-                    modifier = Modifier.background(Cream)
+                    modifier = Modifier.background(TeamSeatSurfaceColor)
                 ) {
                     SeatRoles.forEach { option ->
                         DropdownMenuItem(
-                            text = { Text(text = option, color = Navy) },
+                            text = { Text(text = option, color = TeamSeatTitleDark) },
                             onClick = {
                                 onRoleChange(option)
                                 expanded = false

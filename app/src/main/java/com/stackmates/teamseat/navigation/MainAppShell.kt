@@ -147,7 +147,7 @@ fun MainAppShell(
     onToggleLockTeamClick: (Boolean) -> Unit = {},
     onOpenDemoCenterClick: () -> Unit = {},
     onOpenSuperAdminClick: () -> Unit = {},
-    adminPasscodeHash: String = "de22ca1b8761d7e31493b7795d0f2212ccc8e69321660824eef0fce4c4e9e458",
+    adminPasscodeHash: String = "3c2774588f8cc75b8caa40de450487710538f2482df5d9c26e0e0f45337cf2f8",
     onSaveProfileChanges: (String, String, String) -> Unit = { _, _, _ -> },
     onUpdateNameClick: (String) -> Unit = {},
     onUpdateAvatarClick: (String, String) -> Unit = { _, _ -> },
@@ -224,6 +224,10 @@ fun MainAppShell(
                             onExploreClick = { selectedTab = 1 },
                             onMyTeamClick = { selectedTab = 2 },
                             onProfileClick = { selectedTab = 3 },
+                            isDarkMode = appSettings.isDarkMode,
+                            onToggleDarkMode = {
+                                onUpdateSettings(appSettings.copy(isDarkMode = !appSettings.isDarkMode))
+                            },
                             showBottomBar = false
                         )
 

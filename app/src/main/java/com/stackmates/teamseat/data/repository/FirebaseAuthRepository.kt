@@ -180,7 +180,8 @@ class FirebaseAuthRepository(
         name: String,
         studentId: String,
         roleTag: String,
-        major: String
+        major: String,
+        isLeader: Boolean
     ): Result<User> {
         return runCatching {
             val cleanName = name.trim()
@@ -197,13 +198,15 @@ class FirebaseAuthRepository(
                 studentId = cleanId,
                 email = auth.currentUser?.email ?: "",
                 roleTag = roleTag,
-                major = major
+                major = major,
+                isLeader = isLeader
             )
             val updated = baseUser.copy(
                 name = cleanName,
                 studentId = cleanId,
                 roleTag = roleTag,
-                major = major
+                major = major,
+                isLeader = isLeader
             )
             saveUserProfile(updated)
             _currentUser.value = updated
@@ -260,6 +263,28 @@ class FirebaseAuthRepository(
             ) ?: error("تعذر تحديث الصورة")
             _currentUser.value = updated
             updated
+        }
+    }
+
+    override suspend fun sendPasswordResetEmail(email: String): Result<Unit> {
+        val clean = email.trim()
+        val emailRegex = Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
+        if (!emailRegex.matches(clean)) {
+            return Result.failure(IllegalArgumentException("يرجى إدخال بريد إلكتروني صحيح"))
+        }
+        return runCatching {
+            auth.sendPasswordResetEmail(clean).await()
+            Unit
+        }.recoverCatching { e ->
+            val msg = when {
+                e.message?.contains("no user record", ignoreCase = true) == true ||
+                    e.javaClass.simpleName.contains("InvalidUser") ->
+                    "لا يوجد حساب مسجل بهذا البريد الإلكتروني"
+                e.message?.contains("badly formatted", ignoreCase = true) == true ->
+                    "صيغة البريد الإلكتروني غير صحيحة"
+                else -> e.localizedMessage ?: "تعذر إرسال رابط إعادة التعيين"
+            }
+            throw IllegalStateException(msg, e)
         }
     }
 
