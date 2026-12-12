@@ -204,7 +204,12 @@ class FakeTeamSeatRepository : TeamSeatRepository {
         studentName: String,
         note: String
     ): Result<Unit> {
-        // TODO (Backend): استبدل بـ Firestore Transaction / Write
+        val targetSeat = _seats.value.firstOrNull { it.id == seatId }
+        val targetTeam = targetSeat?.let { s -> _teams.value.firstOrNull { it.teamId == s.teamId } }
+        if (targetTeam?.isLocked == true) {
+            return Result.failure(IllegalStateException("هذا الفريق مقفول حالياً من قِبل القائد ولا يستقبل طلبات انضمام"))
+        }
+
         val activePendingCount = _seats.value.count {
             it.status == SeatStatus.PENDING && it.applicantId == studentId
         }

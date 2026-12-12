@@ -930,14 +930,13 @@ private fun RecommendedProjectCard(
     team: Team,
     onClick: () -> Unit
 ) {
-    val availableSeats = if (team.isLocked) {
-        0
-    } else if (team.teamId == MockDataProvider.sampleTeam.teamId) {
-        MockDataProvider.sampleSeats.count { it.status == SeatStatus.AVAILABLE }
-    } else {
-        (team.totalSeats - 2).coerceAtLeast(1)
+    val bookedSeats = when {
+        team.memberIds.isNotEmpty() -> team.memberIds.size.coerceIn(1, team.totalSeats.coerceAtLeast(1))
+        team.teamId == MockDataProvider.sampleTeam.teamId ->
+            MockDataProvider.sampleSeats.count { it.status == SeatStatus.BOOKED }.coerceAtLeast(1)
+        else -> 1
     }
-    val bookedSeats = (team.totalSeats - availableSeats).coerceAtLeast(1)
+    val availableSeats = (team.totalSeats - bookedSeats).coerceAtLeast(0)
     val progress = if (team.totalSeats > 0) bookedSeats.toFloat() / team.totalSeats else 0.5f
 
     TeamSeatCard(
@@ -1091,7 +1090,8 @@ private fun RecommendedProjectCard(
                         Text(
                             text = when {
                                 team.isCompleted -> "تم تنفيذه ✓"
-                                team.isLocked -> "مكتمل"
+                                team.isLocked -> "مقفول 🔒"
+                                availableSeats == 0 -> "مكتمل ✓"
                                 else -> "متاح $availableSeats مقاعد"
                             },
                             fontFamily = TajawalFontFamily,

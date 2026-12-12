@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -115,6 +117,7 @@ fun TeamWorkspaceScreen(
     onDeleteTeamClick: () -> Unit = {},
     onLeaveTeamClick: () -> Unit = {},
     onUpdateTeamDetailsClick: (doctor: String, ta: String, github: String, drive: String, isCompleted: Boolean) -> Unit = { _, _, _, _, _ -> },
+    onToggleLockTeamClick: (Boolean) -> Unit = {},
     onOpenCalendarClick: () -> Unit = {},
     onOpenTASheetClick: () -> Unit = {},
     onOpenChatClick: () -> Unit = {},
@@ -169,6 +172,13 @@ fun TeamWorkspaceScreen(
                     },
                     actions = {
                         if (isLeader) {
+                            IconButton(onClick = { onToggleLockTeamClick(!team.isLocked) }) {
+                                Icon(
+                                    imageVector = if (team.isLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+                                    contentDescription = if (team.isLocked) "فتح التيم" else "قفل التيم",
+                                    tint = if (team.isLocked) TeamSeatWarmOrange else TeamSeatPrimaryTeal
+                                )
+                            }
                             IconButton(onClick = { showEditDetailsDialog = true }) {
                                 Icon(
                                     imageVector = Icons.Rounded.Edit,

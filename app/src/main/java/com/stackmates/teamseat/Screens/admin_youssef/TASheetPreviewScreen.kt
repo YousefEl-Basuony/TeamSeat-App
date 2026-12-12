@@ -59,6 +59,7 @@ fun TASheetPreviewScreen(
     seats: List<Seat> = MockDataProvider.sampleSeats,
     isLeader: Boolean = true,
     onLockTeamClick: () -> Unit = {},
+    onUnlockTeamClick: () -> Unit = {},
     onExportPdfClick: () -> Unit = {},
     onBackClick: () -> Unit = {}
 ) {
@@ -484,25 +485,50 @@ fun TASheetPreviewScreen(
                 item(key = "leader_lock_action") {
                     Spacer(modifier = Modifier.height(6.dp))
                     if (team.isLocked) {
-                        TeamSeatCard(isWarmHighlight = false, contentPadding = 14.dp) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            TeamSeatCard(isWarmHighlight = false, contentPadding = 14.dp) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Lock,
+                                        contentDescription = null,
+                                        tint = TeamSeatPrimaryTeal,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "الفريق مقفول حالياً (لا يستقبل طلبات جديدة) 🔒",
+                                        fontFamily = TajawalFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TeamSeatPrimaryTeal,
+                                        fontSize = 13.5.sp
+                                    )
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = onUnlockTeamClick,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.2.dp, TeamSeatPrimaryTeal)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Lock,
+                                    imageVector = Icons.Rounded.LockOpen,
                                     contentDescription = null,
                                     tint = TeamSeatPrimaryTeal,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "تم اعتماد وقفل التيم وتوثيق الكشف بنجاح ✓",
+                                    text = "إعادة فتح التيم لاستقبال الطلبات",
                                     fontFamily = TajawalFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     color = TeamSeatPrimaryTeal,
-                                    fontSize = 13.5.sp
+                                    fontSize = 14.sp
                                 )
                             }
                         }

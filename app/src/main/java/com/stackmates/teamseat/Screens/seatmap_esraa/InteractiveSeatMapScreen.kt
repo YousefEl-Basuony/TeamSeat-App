@@ -294,15 +294,17 @@ fun InteractiveSeatMapScreen(
     onBackClick: () -> Unit
 ) {
     val mappedSeats = seats.map { seat ->
+        val effectiveStatus = when {
+            team.isLocked && seat.status != SeatStatus.BOOKED -> SeatMapStatus.LOCKED
+            seat.status == SeatStatus.AVAILABLE -> SeatMapStatus.AVAILABLE
+            seat.status == SeatStatus.PENDING -> SeatMapStatus.PENDING
+            seat.status == SeatStatus.BOOKED -> SeatMapStatus.BOOKED
+            else -> SeatMapStatus.LOCKED
+        }
         SeatMapSeat(
             id = seat.seatLabel,
             role = seat.roleRequired,
-            status = when (seat.status) {
-                SeatStatus.AVAILABLE -> SeatMapStatus.AVAILABLE
-                SeatStatus.PENDING -> SeatMapStatus.PENDING
-                SeatStatus.BOOKED -> SeatMapStatus.BOOKED
-                SeatStatus.LOCKED -> SeatMapStatus.LOCKED
-            },
+            status = effectiveStatus,
             holder = if (canViewMemberNames) seat.applicantName else null
         )
     }

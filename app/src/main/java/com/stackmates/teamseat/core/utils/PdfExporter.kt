@@ -59,20 +59,29 @@ object PdfExporter {
         y += 25f
         canvas.drawText("المعيدة المسؤولة: ${team.teachingAssistant}", 50f, y, bodyPaint)
         y += 25f
-        val lockText = if (team.isLocked) "معتمد ومقفل ✓" else "مسودة (قيد التشكيل)"
-        canvas.drawText("حالة الاعتماد: $lockText", 50f, y, bodyPaint)
+        val joinedSeats = seats.filter { seat ->
+            seat.status == SeatStatus.BOOKED ||
+                seat.seatNumber == 1 ||
+                (!seat.applicantId.isNullOrBlank() && seat.applicantId == team.leaderId)
+        }
+        val lockText = when {
+            team.isLocked -> "مقفول ومعتمد 🔒"
+            joinedSeats.size >= team.totalSeats -> "مكتمل العدد ✓"
+            else -> "قيد التشكيل (${joinedSeats.size} من ${team.totalSeats} أعضاء)"
+        }
+        canvas.drawText("حالة التيم: $lockText", 50f, y, bodyPaint)
         y += 35f
         canvas.drawText("قائد التيم: ${team.leaderName}", 50f, y, titlePaint)
         y += 35f
 
-        seats.forEach { seat ->
-            val memberLabel = if (seat.status == SeatStatus.BOOKED) {
-                seat.applicantName ?: "محجوز"
-            } else {
-                "فارغ (${seat.status.name})"
+        joinedSeats.forEachIndexed { index, seat ->
+            val memberName = when {
+                seat.seatNumber == 1 || seat.applicantId == team.leaderId ->
+                    seat.applicantName?.takeIf { it.isNotBlank() } ?: team.leaderName
+                else -> seat.applicantName?.takeIf { it.isNotBlank() } ?: "عضو معتمد"
             }
             canvas.drawText(
-                "مقعد ${seat.seatNumber} [${seat.roleRequired}]: $memberLabel",
+                "${index + 1}. $memberName — [${seat.roleRequired}]",
                 50f,
                 y,
                 bodyPaint

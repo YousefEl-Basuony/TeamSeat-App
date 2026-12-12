@@ -230,11 +230,18 @@ class FirebaseTeamSeatRepository(
         firestore.runTransaction { transaction ->
             val snap = transaction.get(seatRef)
             val currentStatus = snap.getString("status") ?: SeatStatus.AVAILABLE.name
+            targetTeamId = snap.getString("teamId").orEmpty()
+            targetRole = snap.getString("roleRequired").orEmpty()
+
+            if (targetTeamId.isNotBlank()) {
+                val teamSnap = transaction.get(teamsCollection.document(targetTeamId))
+                if (teamSnap.getBoolean("isLocked") == true) {
+                    throw IllegalStateException("هذا الفريق مقفول حالياً من قِبل القائد ولا يستقبل طلبات انضمام")
+                }
+            }
             if (currentStatus != SeatStatus.AVAILABLE.name) {
                 throw IllegalStateException("المقعد لم يعد متاحاً للحجز")
             }
-            targetTeamId = snap.getString("teamId").orEmpty()
-            targetRole = snap.getString("roleRequired").orEmpty()
             transaction.update(
                 seatRef,
                 mapOf(

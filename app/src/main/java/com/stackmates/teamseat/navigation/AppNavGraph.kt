@@ -245,6 +245,14 @@ fun AppNavGraph(
                 seats = seats,
                 isLeader = selectedTeam.leaderId == currentUser?.uid,
                 onLockTeamClick = { navController.navigate(ScreenRoutes.LOCK_TEAM) },
+                onUnlockTeamClick = {
+                    scope.launch {
+                        teamRepository.setTeamLocked(selectedTeam.teamId, false)
+                            .onSuccess {
+                                Toast.makeText(appContext, "تم إعادة فتح التيم لاستقبال الطلبات ✓", Toast.LENGTH_SHORT).show()
+                            }
+                    }
+                },
                 onExportPdfClick = { },
                 onBackClick = { navController.popBackStack() }
             )
@@ -687,6 +695,19 @@ fun AppNavGraph(
                 },
                 onOpenDemoCenterClick = { navController.navigate(ScreenRoutes.DEMO_CONTROL_CENTER) },
                 onOpenSuperAdminClick = { navController.navigate(ScreenRoutes.SUPER_ADMIN) },
+                onToggleLockTeamClick = { lock ->
+                    myTeam?.let { t ->
+                        scope.launch {
+                            teamRepository.setTeamLocked(t.teamId, lock).onSuccess {
+                                Toast.makeText(
+                                    appContext,
+                                    if (lock) "تم قفل التيم (لا يستقبل طلبات جديدة) 🔒" else "تم فتح التيم لاستقبال الطلبات 🔓",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+                    }
+                },
                 adminPasscodeHash = adminPasscodeHash,
                 onSaveProfileChanges = { role, github, linkedin ->
                     scope.launch { authRepository.updateProfile(role, github, linkedin) }
@@ -933,6 +954,14 @@ fun AppNavGraph(
                 canViewMemberNames = selectedTeam.leaderId == activeUid ||
                     myTeams.any { it.teamId == selectedTeam.teamId },
                 onSeatClick = { clickedSeatLabel ->
+                    if (selectedTeam.isLocked) {
+                        Toast.makeText(
+                            appContext,
+                            "هذا الفريق مقفول حالياً من قِبل القائد ولا يستقبل طلبات جديدة",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        return@InteractiveSeatMapScreen
+                    }
                     val targetSeat = seats.firstOrNull {
                         it.seatLabel == clickedSeatLabel || it.id == clickedSeatLabel
                     }
