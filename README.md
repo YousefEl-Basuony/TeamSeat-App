@@ -160,3 +160,11 @@ flowchart TD
    ```bash
    ./gradlew testDebugUnitTest assembleDebug
    ```
+
+---
+
+## 🔒 License & Copyright
+
+**All Rights Reserved © 2026 Yousef Mohamed Saad El-Basuony & Stack Mates Team.**  
+This repository is made public strictly for academic evaluation and portfolio showcase purposes. Copying, redistributing, or reusing the source code or UI assets without explicit written permission is prohibited.
+
