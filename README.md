@@ -11,6 +11,8 @@
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)
 ![Firebase](https://img.shields.io/badge/Firebase-Auth%20%7C%20Firestore%20%7C%20FCM-FFCA28?style=for-the-badge&logo=firebase&logoColor=black)
 
+> **🌐 نسخة الويب:** https://teamseat-app-2026.web.app/ — نفس الحسابات ونفس قاعدة البيانات بتاعة التطبيق، وتشتغل من أي متصفح خصوصًا على iPhone.
+
 ---
 
 ## 📌 فكرة المشروع (Overview)
